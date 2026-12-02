@@ -6,8 +6,8 @@
   "packageManager": "pnpm@11.28.5",
   "scripts": {
     "build": "pnpm -r run build",
-    "test": "node --test tests/contract/",
-    "test:contract": "node --test tests/contract/"
+    "test": "node --test \"tests/contract/*.test.mjs\"",
+    "test:contract": "node --test \"tests/contract/*.test.mjs\""
   },
   "devDependencies": {
     "typescript": "^5.7.2"

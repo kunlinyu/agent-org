@@ -10,4 +10,5 @@ Thumbs.db
 node_modules/
 dist/
 .pnpm-store/
+.devshim/
 *.log
