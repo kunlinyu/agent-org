@@ -8,6 +8,7 @@
     "bundle": { "patch": "./cordis.patch.yml" }
   },
   "scripts": {
+    "dev": "node scripts/validate.mjs",
     "build": "node scripts/validate.mjs"
   }
 }

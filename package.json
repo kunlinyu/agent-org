@@ -5,6 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@11.28.5",
   "scripts": {
+    "dev": "pnpm -r --parallel run dev",
     "build": "pnpm -r run build",
     "test": "node --test \"tests/contract/*.test.mjs\"",
     "test:contract": "node --test \"tests/contract/*.test.mjs\""
