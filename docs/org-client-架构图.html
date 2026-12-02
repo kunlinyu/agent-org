@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>org-client 系统架构图</title>
+<style>
+  body { margin:0; padding:20px; background:#fbfbfd; font-family:"Microsoft YaHei","PingFang SC",sans-serif; }
+  .wrap { max-width:1500px; margin:0 auto; }
+  h1 { text-align:center; color:#222; font-size:26px; margin:8px 0 4px; }
+  .sub { text-align:center; color:#777; font-size:14px; margin-bottom:16px; }
+  svg { display:block; margin:0 auto; background:#fff; border:1px solid #e5e5e5; border-radius:8px; box-shadow:0 2px 12px rgba(0,0,0,.06); }
+  text { font-family:"Microsoft YaHei","PingFang SC","SimHei",sans-serif; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>org-client 系统架构图</h1>
+  <div class="sub">client 为虚线边界 · 箭头直连内部模块与外部系统（青=展示面板 / 绿=交互动作 / 灰=周边系统）</div>
+  <svg viewBox="0 0 1800 1230" width="1500" height="1025" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#666"/>
+      </marker>
+      <marker id="arrow-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#3a8a3a"/>
+      </marker>
+    </defs>
+
+    <!-- ==================== 边（先画，避免遮盒） ==================== -->
+    <!-- boss -> inbox-panel -->
+    <line x1="815" y1="185" x2="615" y2="436" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <!-- boss -> status-bar -->
+    <line x1="985" y1="185" x2="1185" y2="436" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <!-- inbox-panel -> org-core -->
+    <line x1="615" y1="530" x2="700" y2="1001" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <!-- answer-actions -> org-core -->
+    <line x1="900" y1="530" x2="780" y2="1001" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <!-- status-bar -> org-core -->
+    <line x1="1185" y1="530" x2="880" y2="1001" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <!-- inbox-panel -> DSH 底座 -->
+    <line x1="615" y1="545" x2="1100" y2="1001" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <!-- answer-actions -> DSH 底座 -->
+    <line x1="900" y1="545" x2="1180" y2="1001" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <!-- internal: inbox-panel -> answer-actions -->
+    <line x1="752" y1="485" x2="763" y2="485" stroke="#3a8a3a" stroke-width="1.8" marker-end="url(#arrow-g)"/>
+
+    <!-- ==================== 边标签 ==================== -->
+    <g font-size="14" fill="#444" text-anchor="middle" stroke="#fff" stroke-width="4" paint-order="stroke">
+      <text x="855" y="312">查看待办/裁决</text>
+      <text x="1148" y="312">查看监控</text>
+      <text x="575" y="765">读 orgRequests 投影</text>
+      <text x="955" y="765">写 org/answer · pause/resume</text>
+      <text x="1255" y="765">读 orgBusiness/orgCost 投影</text>
+      <text x="880" y="770">注册 sidebar.panellist</text>
+      <text x="1070" y="815">复用 ui-subagent</text>
+    </g>
+    <g font-size="13" fill="#3a8a3a" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">
+      <text x="757" y="428">点击待办→裁决</text>
+    </g>
+
+    <!-- ==================== 周边系统 ==================== -->
+    <g>
+      <rect x="750" y="95" width="300" height="90" rx="12" fill="#fff3cd" stroke="#d4a017" stroke-width="2"/>
+      <text x="900" y="133" font-size="22" font-weight="600" fill="#8a6d00" text-anchor="middle">人类用户（boss）</text>
+      <text x="900" y="161" font-size="14" fill="#9a7d20" text-anchor="middle">收件箱裁决 · 监控 · 停机/恢复</text>
+    </g>
+    <g>
+      <rect x="520" y="1005" width="420" height="120" rx="12" fill="#ececec" stroke="#888" stroke-width="2"/>
+      <text x="730" y="1045" font-size="20" font-weight="600" fill="#333" text-anchor="middle">org-core（Host 插件）</text>
+      <text x="730" y="1075" font-size="14" fill="#555" text-anchor="middle">projections（读）</text>
+      <text x="730" y="1099" font-size="14" fill="#555" text-anchor="middle">requests / tools（写）</text>
+    </g>
+    <g>
+      <rect x="1060" y="1005" width="420" height="120" rx="12" fill="#ececec" stroke="#888" stroke-width="2"/>
+      <text x="1270" y="1045" font-size="20" font-weight="600" fill="#333" text-anchor="middle">DSH 底座（L0 · UI slot）</text>
+      <text x="1270" y="1075" font-size="14" fill="#555" text-anchor="middle">sidebar.panellist · ui-subagent</text>
+      <text x="1270" y="1099" font-size="14" fill="#555" text-anchor="middle">会话视图 · Team 任务板</text>
+    </g>
+
+    <!-- ==================== org-client 虚线框 ==================== -->
+    <rect x="430" y="385" width="940" height="480" rx="16" fill="none" stroke="#999" stroke-width="2" stroke-dasharray="7,5"/>
+    <text x="455" y="412" font-size="16" fill="#666" font-weight="600">org-client（Client 插件）</text>
+
+    <!-- 内部：展示面板（青，读投影） -->
+    <g>
+      <rect x="480" y="440" width="270" height="90" rx="10" fill="#d6eef5" stroke="#2a9dbf" stroke-width="1.6"/>
+      <text x="615" y="478" font-size="20" font-weight="600" fill="#156079" text-anchor="middle">inbox-panel 收件箱</text>
+      <text x="615" y="504" font-size="13" fill="#2a7d99" text-anchor="middle">panel · rows · filter</text>
+    </g>
+    <g>
+      <rect x="1050" y="440" width="270" height="90" rx="10" fill="#d6eef5" stroke="#2a9dbf" stroke-width="1.6"/>
+      <text x="1185" y="478" font-size="20" font-weight="600" fill="#156079" text-anchor="middle">status-bar 监控条</text>
+      <text x="1185" y="504" font-size="13" fill="#2a7d99" text-anchor="middle">status · cost-card · drawer</text>
+    </g>
+
+    <!-- 内部：交互动作（绿，写事件） -->
+    <g>
+      <rect x="765" y="440" width="270" height="90" rx="10" fill="#dcf2dc" stroke="#3a8a3a" stroke-width="1.6"/>
+      <text x="900" y="478" font-size="20" font-weight="600" fill="#1e5c1e" text-anchor="middle">answer-actions 裁决交互</text>
+      <text x="900" y="504" font-size="13" fill="#3a7a3a" text-anchor="middle">quick-answer · open-thread · refeed</text>
+    </g>
+
+    <!-- 内部说明 -->
+    <text x="900" y="840" font-size="13" fill="#888" text-anchor="middle">client 纯表现层：一切读来自投影、一切写转交 org-core，不直接碰 git/日志</text>
+
+    <!-- ==================== 图例 ==================== -->
+    <g font-size="14" fill="#444">
+      <rect x="1280" y="70" width="490" height="118" rx="10" fill="#fff" stroke="#ddd" stroke-width="1"/>
+      <text x="1300" y="96" font-weight="600" fill="#333">图例</text>
+      <rect x="1300" y="110" width="22" height="16" rx="3" fill="#d6eef5" stroke="#2a9dbf"/>
+      <text x="1332" y="124">展示面板（读投影）</text>
+      <rect x="1300" y="136" width="22" height="16" rx="3" fill="#dcf2dc" stroke="#3a8a3a"/>
+      <text x="1332" y="150">交互动作（写事件）</text>
+      <rect x="1300" y="162" width="22" height="16" rx="3" fill="#ececec" stroke="#888"/>
+      <text x="1332" y="176">周边系统</text>
+    </g>
+  </svg>
+</div>
+</body>
+</html>
