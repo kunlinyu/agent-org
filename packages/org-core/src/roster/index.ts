@@ -1,0 +1,13 @@
+// roster 模块汇总：确定性建树。
+export { ensureRoster } from './ensureRoster.js'
+export type { RosterResult, DescendantEntry } from './ensureRoster.js'
+export {
+  DEFAULT_LAYOUT,
+  MAX_DEPTH,
+  MAX_ACTIVE_SUBAGENTS,
+  ROOT_SLOT,
+  topoSorted,
+  slotPath,
+  validateLayout,
+} from './layout.js'
+export type { Slot, Layout } from './layout.js'

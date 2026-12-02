@@ -10,6 +10,9 @@ export interface SubagentSpawnSpec {
   readonly agentPreset?: string
   readonly maxDepth?: number
   readonly parent: AgentRef
+  readonly provider?: string
+  readonly delivery?: 'parent' | 'caller'
+  readonly signal?: unknown
 }
 
 export interface SubagentHandle {

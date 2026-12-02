@@ -1,0 +1,102 @@
+// roster/ensureRoster：确定性建树的核心逻辑。
+// 依赖注入 adapter（subagent），因此可在 node 进程里用 mock 做单元测试；真实运行时由宿主注入。
+
+import type { Adapters } from '../adapter/index.js'
+import type { AgentRef } from '../adapter/types.js'
+import {
+  Layout,
+  Slot,
+  MAX_DEPTH,
+  ROOT_SLOT,
+  topoSorted,
+  slotPath,
+  validateLayout,
+} from './layout.js'
+
+/** listDescendants 返回条目的最小形状（运行时为 DSH 的 SubagentDescendantListEntry）。 */
+export interface DescendantEntry {
+  readonly id: string
+  readonly path?: string
+  readonly parentId: string
+  readonly depth: number
+}
+
+export interface RosterResult {
+  /** 本次实际 spawn 的槽位 id（幂等：已存在则不在此列）。 */
+  readonly spawned: readonly string[]
+  /** slotId → SessionId 的完整映射（含已存在与新建）。 */
+  readonly roster: Readonly<Record<string, string>>
+  /** 校验/建树错误（非空表示被拦截，未 spawn）。 */
+  readonly errors: readonly string[]
+}
+
+function rolePrompt(slot: Slot): string {
+  return [
+    `你是 ${slot.role}（槽位 ${slot.id}），agent-org 单人开发组织的一员。`,
+    '你有一个直系上级，只有上级能派活或打断你。',
+    '区分「请示」与「反馈」：会成为以后同类问题依据的事必须走请示协议升级，其余反馈给上级。',
+    '你的角色规范与职责由组织层后续注入。',
+  ].join('\n')
+}
+
+/** 解析 spawn 某个 slot 时 parent 的 SessionId。 */
+function resolveParent(slot: Slot, roster: Record<string, string>, root: AgentRef): string {
+  if (slot.parent === ROOT_SLOT) return root.id
+  return roster[slot.parent]
+}
+
+/**
+ * 幂等建树：读编制表 → 按拓扑序补齐缺失角色 → 产出 slot→SessionId 映射。
+ * 校验失败（深度/容量/名字/parent）时返回 errors 且不 spawn。
+ */
+export async function ensureRoster(
+  adapters: Pick<Adapters, 'subagent'>,
+  root: AgentRef,
+  layout: Layout,
+): Promise<RosterResult> {
+  const errors = validateLayout(layout)
+  if (errors.length > 0) {
+    return { spawned: [], roster: {}, errors }
+  }
+
+  const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
+  const byPath = new Map<string, DescendantEntry>()
+  for (const d of descendants) {
+    if (d.path) byPath.set(d.path, d)
+  }
+
+  const roster: Record<string, string> = {}
+  const spawned: string[] = []
+
+  for (const slot of topoSorted(layout)) {
+    const path = slotPath(slot, layout)
+    const existing = byPath.get(path)
+    if (existing) {
+      roster[slot.id] = existing.id
+      continue
+    }
+
+    const parentId = resolveParent(slot, roster, root)
+    if (!parentId) {
+      errors.push(`slot "${slot.id}" 的 parent "${slot.parent}" 尚未建树`)
+      continue
+    }
+
+    const handle = await adapters.subagent.startActivation({
+      prompt: [{ type: 'text', text: rolePrompt(slot) }],
+      label: slot.id,
+      name: slot.id,
+      agentPreset: 'org-agent',
+      maxDepth: MAX_DEPTH - slot.depth,
+      parent: { id: parentId },
+      provider: 'spawn',
+      delivery: 'parent',
+      signal: new AbortController().signal,
+    })
+
+    roster[slot.id] = handle.childId
+    spawned.push(slot.id)
+  }
+
+  return { spawned, roster, errors }
+}
