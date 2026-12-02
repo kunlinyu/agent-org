@@ -1,0 +1,13 @@
+{
+  "name": "@local/org-presets",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": ["cordis.patch.yml"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" }
+  },
+  "scripts": {
+    "build": "node scripts/validate.mjs"
+  }
+}

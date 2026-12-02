@@ -1,4 +1,4 @@
-﻿# OS
+# OS
 Thumbs.db
 .DS_Store
 
@@ -8,4 +8,6 @@ Thumbs.db
 
 # Runtime
 node_modules/
+dist/
+.pnpm-store/
 *.log

@@ -1,0 +1,4 @@
+- insert:
+    - id: org-client
+      name: '@local/org-client'
+      config: {}
