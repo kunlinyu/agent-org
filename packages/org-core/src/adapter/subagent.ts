@@ -33,6 +33,8 @@ export interface SubagentAdapter {
   resolveName(caller: AgentRef, name: string, signal: unknown): Promise<SessionId>
   /** 解析树根。 */
   rootOf(caller: AgentRef): AgentRef
+  /** 报告树成员的名字与其创建者；root 无 parent。 */
+  namesOf(agent: AgentRef): { readonly self: string; readonly parent?: string }
   /** 打断一个子代理的当前执行。 */
   interrupt(targetSessionId: SessionId, authority: unknown): void
   /** 解析深度策略（V6：maxDepth）。 */
@@ -47,6 +49,7 @@ export function bindSubagent(ctx: unknown): SubagentAdapter {
     listDescendants: (rootSessionId, signal) => s.listDescendants(rootSessionId, signal),
     resolveName: (caller, name, signal) => s.resolveName(caller, name, signal),
     rootOf: (caller) => s.rootOf(caller),
+    namesOf: (agent) => s.namesOf(agent) as { self: string; parent?: string },
     interrupt: (targetSessionId, authority) => s.interrupt(targetSessionId, authority),
     resolveMaxDepth: (configured) => s.resolveMaxDepth(configured),
   }
