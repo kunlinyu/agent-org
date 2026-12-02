@@ -1,3 +1,75 @@
-# org-presets：纯 YAML bundle，声明通用 preset `org-agent` 与模板。
-# Step 3 在此填充 preset 条目与模板声明。
-[]
+# org-presets：通用 preset `org-agent`。
+# 组织内除 hrd 外所有角色共用此 preset；角色 persona / 规范由 Step 16 通过 agent.inject 注入（seed + local-first）。
+# 工具白名单呼应实现方案 §5.1：只读 + 执行（受门禁）+ list_agents + skill + todo + subagent/fork + send_message/interrupt。
+- insert:
+    - id: preset-org-agent
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: org-agent
+        name: org-agent
+        description: agent-org 通用执行角色（persona / 档位 / 白名单由组织层注入）。
+        order: 20
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                You are an agent in a single-person AI development organization (agent-org).
+                You work under one direct supervisor: only that supervisor may assign work or interrupt you.
+                Distinguish escalation from reporting — matters that will set precedent for future decisions of the same kind must be escalated through the org request protocol; everything else is reported to your supervisor.
+                Your role persona and working rules are injected per slot; follow them over this generic seed.
+              complete: true
+              includeRuntimeContext: false
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: true
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+              - id: tool-subagent-fork
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: fork
+                  toolName: subagent_fork
