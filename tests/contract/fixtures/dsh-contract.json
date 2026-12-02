@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "dshVersion": "0.2.2-rc.3",
+    "generatedAt": "2026-12-02",
+    "source": "cordis_inspect（host Service / Event / Tool 目录与精确契约）",
+    "purpose": "Step 2 契约基线：DSH 升级后重新 cordis_inspect 刷新本文件，跑 v1-v7.test.mjs 提前预警 API 变化。"
+  },
+  "capabilities": {
+    "crossSessionEventAppend": false,
+    "shellTool": "pwsh",
+    "worktreeGitAuth": "avoided"
+  },
+  "services": {
+    "subagents": {
+      "methods": ["startActivation", "sendMessage", "listDescendants", "resolveName", "rootOf", "interrupt", "resolveMaxDepth", "drainDescendants", "waitForTreeWork", "namesOf", "registerProvider", "getProvider"]
+    },
+    "tools": {
+      "methods": ["register", "restrict", "get", "executable", "resolve", "definitions", "schemas", "setExecutor", "execute", "guard", "checkGuards"]
+    },
+    "agents": {
+      "methods": ["turnBoundaryOf", "currentInitiator", "requireInitiator", "withInitiator", "create", "resume", "register", "enter", "announce", "get", "list"]
+    },
+    "agentPresets": {
+      "methods": ["presetForSession", "register", "inspectCompositions", "list", "resolve", "mount", "composeFrom", "composedPreset", "recompose", "select", "acquireScope", "compositionInventory"]
+    },
+    "timer": {
+      "methods": ["timeout", "interval", "throttle", "debounce"]
+    },
+    "storageDomain": {
+      "methods": ["open", "get", "closeAll"]
+    },
+    "systemPrompt": {
+      "methods": ["section", "getSectionOrder", "getContextOrder", "context", "suppressRuntimeContext", "tools", "variable", "refreshContext", "assemble"]
+    },
+    "agentTeams": {
+      "methods": ["isEnabled", "setEnabled", "createTask", "getTask", "listTasks", "updateTask"]
+    },
+    "approval": {
+      "methods": ["setPolicy", "request", "overrideOf"]
+    },
+    "tokenMeter": {
+      "methods": ["contextPressure", "measure", "estimateMessage"]
+    },
+    "subprocess": {
+      "methods": ["resolveExecutable", "terminalEnvironment", "spawn", "spawnTerminal"]
+    },
+    "workingDirectory": {
+      "methods": ["get", "ensure", "set"]
+    }
+  },
+  "events": {
+    "tools/pre-execute": "waterfall",
+    "tools/post-execute": "waterfall",
+    "tools/execute": "waterfall",
+    "tools/result": "emit",
+    "fs/write-intent": "waterfall",
+    "fs/edit-intent": "waterfall",
+    "fs/delete-intent": "waterfall",
+    "agent/created": "serial",
+    "agent/disposed": "emit",
+    "agent/status": "emit",
+    "agent/pre-step": "waterfall",
+    "agent/turn-stopping": "serial",
+    "session/event": "emit",
+    "session/created": "emit",
+    "session/disposed": "emit",
+    "session/flush": "parallel",
+    "subagent/start": "emit",
+    "subagent/end": "emit",
+    "system-prompt/assemble": "waterfall",
+    "approval/request": "waterfall",
+    "user-questions/request": "waterfall",
+    "goal/changed": "emit"
+  },
+  "tools": {
+    "subagent": { "present": true },
+    "subagent_fork": { "present": true },
+    "send_message": { "present": true },
+    "list_agents": { "present": true },
+    "write": { "present": true },
+    "edit": { "present": true },
+    "pwsh": { "present": true },
+    "bash": { "present": false, "note": "Windows 环境无 bash，shell 对应 pwsh" },
+    "ask_user_question": { "present": true },
+    "schedule_create": { "present": true },
+    "todo_write": { "present": true }
+  }
+}

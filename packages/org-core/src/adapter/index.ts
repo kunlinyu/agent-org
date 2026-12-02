@@ -1,0 +1,36 @@
+// adapter 收口层汇总：所有 DSH/Cordis 调用统一从这里进入，
+// 后续 roster/requests/tools/projections/gates/clock/cost 一律通过 Adapters 访问宿主。
+import { bindSubagent, type SubagentAdapter } from './subagent.js'
+import { bindProjection, type ProjectionAdapter } from './projection.js'
+import { bindTimer, type TimerAdapter } from './timer.js'
+import { bindStorage, type StorageAdapter } from './storage.js'
+import { bindHooks, type HooksAdapter } from './hooks.js'
+
+export interface Adapters {
+  readonly subagent: SubagentAdapter
+  readonly projection: ProjectionAdapter
+  readonly timer: TimerAdapter
+  readonly storage: StorageAdapter
+  readonly hooks: HooksAdapter
+}
+
+export function bindAdapters(ctx: unknown): Adapters {
+  return {
+    subagent: bindSubagent(ctx),
+    projection: bindProjection(ctx),
+    timer: bindTimer(ctx),
+    storage: bindStorage(ctx),
+    hooks: bindHooks(ctx),
+  }
+}
+
+export type {
+  SubagentAdapter,
+  SubagentSpawnSpec,
+  SubagentHandle,
+} from './subagent.js'
+export type { ProjectionAdapter } from './projection.js'
+export type { TimerAdapter } from './timer.js'
+export type { StorageAdapter, StorageDomainHandle } from './storage.js'
+export type { HooksAdapter } from './hooks.js'
+export type { SessionId, MessageId, AgentRef } from './types.js'
