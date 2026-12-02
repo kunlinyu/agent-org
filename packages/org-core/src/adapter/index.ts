@@ -5,6 +5,7 @@ import { bindProjection, type ProjectionAdapter } from './projection.js'
 import { bindTimer, type TimerAdapter } from './timer.js'
 import { bindStorage, type StorageAdapter } from './storage.js'
 import { bindHooks, type HooksAdapter } from './hooks.js'
+import { bindWorkingDirectory, type WorkingDirectoryAdapter } from './workingDirectory.js'
 
 export interface Adapters {
   readonly subagent: SubagentAdapter
@@ -12,6 +13,7 @@ export interface Adapters {
   readonly timer: TimerAdapter
   readonly storage: StorageAdapter
   readonly hooks: HooksAdapter
+  readonly workingDirectory: WorkingDirectoryAdapter
 }
 
 export function bindAdapters(ctx: unknown): Adapters {
@@ -21,6 +23,7 @@ export function bindAdapters(ctx: unknown): Adapters {
     timer: bindTimer(ctx),
     storage: bindStorage(ctx),
     hooks: bindHooks(ctx),
+    workingDirectory: bindWorkingDirectory(ctx),
   }
 }
 
@@ -33,4 +36,5 @@ export type { ProjectionAdapter } from './projection.js'
 export type { TimerAdapter } from './timer.js'
 export type { StorageAdapter, StorageDomainHandle } from './storage.js'
 export type { HooksAdapter } from './hooks.js'
+export type { WorkingDirectoryAdapter } from './workingDirectory.js'
 export type { SessionId, MessageId, AgentRef } from './types.js'
