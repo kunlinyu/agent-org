@@ -20,6 +20,7 @@
 | [docs/03-实施计划.md](docs/03-实施计划.md) | 实施计划：拓扑序 18 步、独立验收 |
 | [docs/04-org-core-架构图.html](docs/04-org-core-架构图.html) | org-core 系统架构图 |
 | [docs/05-org-client-架构图.html](docs/05-org-client-架构图.html) | org-client 系统架构图 |
+| [docs/06-开发进展.md](docs/06-开发进展.md) | 开发进展台账（逐步实现记录） |
 
 ## 三条核心设计
 
