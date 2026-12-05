@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** 声明 org-core 依赖的 Host Service（Cordis 依赖注入）。 */
-export const inject = ['subagents', 'timer', 'storageDomain', 'tools', 'workingDirectory']
+export const inject = ['subagents', 'timer', 'storageDomain', 'tools', 'sessions', 'workingDirectory']
 
 /** 判断某会话工作目录是否是已初始化的 agent-org 项目（有 org/layout.yml）。 */
 function isOrgProject(cwd: string): boolean {
@@ -39,21 +39,16 @@ export function apply(ctx: unknown, _config: unknown): void {
 
   const on = host.on as (name: string, listener: (...args: unknown[]) => unknown) => () => void
 
-  // 树根（新会话，无 parent）且 cwd 为 agent-org 项目时幂等建树；子代理 / 普通会话不触发。
-  on('agent/created', async (payload) => {
+  // 树根（新会话，origin 非 subagent）且 cwd 为 agent-org 项目时幂等建树；子代理 / 普通会话不触发。
+  on('agent/created', (payload) => {
     const agent = (payload as { agent?: AgentRef } | undefined)?.agent
     if (!agent) return
-    try {
-      if (adapters.subagent.namesOf(agent).parent !== undefined) return
-    } catch {
-      return
-    }
-    try {
-      const cwd = await adapters.workingDirectory.ensure(agent)
-      if (!isOrgProject(cwd)) return
-    } catch {
-      return
-    }
+    const session = adapters.sessions.get(agent.id)
+    if (!session) return
+    const header = session.header
+    if (header.origin === 'subagent') return
+    const cwd = header.cwd
+    if (!cwd || !isOrgProject(cwd)) return
     void trigger(agent)
   })
 }
