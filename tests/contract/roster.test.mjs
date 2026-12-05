@@ -12,6 +12,9 @@ function makeAdapter(existing = []) {
   let n = 0
   return {
     spawnLog,
+    agents: {
+      get: (id) => ({ id }),
+    },
     subagent: {
       listDescendants: async () => descendants,
       startActivation: async (spec) => {

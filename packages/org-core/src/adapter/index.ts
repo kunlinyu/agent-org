@@ -7,6 +7,7 @@ import { bindStorage, type StorageAdapter } from './storage.js'
 import { bindHooks, type HooksAdapter } from './hooks.js'
 import { bindWorkingDirectory, type WorkingDirectoryAdapter } from './workingDirectory.js'
 import { bindSessions, type SessionsAdapter } from './sessions.js'
+import { bindAgents, type AgentsAdapter } from './agents.js'
 
 export interface Adapters {
   readonly subagent: SubagentAdapter
@@ -16,6 +17,7 @@ export interface Adapters {
   readonly hooks: HooksAdapter
   readonly workingDirectory: WorkingDirectoryAdapter
   readonly sessions: SessionsAdapter
+  readonly agents: AgentsAdapter
 }
 
 export function bindAdapters(ctx: unknown): Adapters {
@@ -27,6 +29,7 @@ export function bindAdapters(ctx: unknown): Adapters {
     hooks: bindHooks(ctx),
     workingDirectory: bindWorkingDirectory(ctx),
     sessions: bindSessions(ctx),
+    agents: bindAgents(ctx),
   }
 }
 
@@ -41,4 +44,5 @@ export type { StorageAdapter, StorageDomainHandle } from './storage.js'
 export type { HooksAdapter } from './hooks.js'
 export type { WorkingDirectoryAdapter } from './workingDirectory.js'
 export type { SessionsAdapter, SessionRef, SessionHeaderRef } from './sessions.js'
+export type { AgentsAdapter } from './agents.js'
 export type { SessionId, MessageId, AgentRef } from './types.js'

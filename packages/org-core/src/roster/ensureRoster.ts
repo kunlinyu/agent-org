@@ -50,7 +50,7 @@ function resolveParent(slot: Slot, roster: Record<string, string>, root: AgentRe
  * 校验失败（深度/容量/名字/parent）时返回 errors 且不 spawn。
  */
 export async function ensureRoster(
-  adapters: Pick<Adapters, 'subagent'>,
+  adapters: Pick<Adapters, 'subagent' | 'agents'>,
   root: AgentRef,
   layout: Layout,
 ): Promise<RosterResult> {
@@ -82,13 +82,18 @@ export async function ensureRoster(
       continue
     }
 
+    const parent = adapters.agents.get(parentId) as AgentRef
+    if (!parent) {
+      errors.push(`slot "${slot.id}" 的 parent "${parentId}" 不是 live agent`)
+      continue
+    }
     const handle = await adapters.subagent.startActivation({
       prompt: [{ type: 'text', text: rolePrompt(slot) }],
       label: slot.id,
       name: slot.id,
       agentPreset: 'org-agent',
-      maxDepth: MAX_DEPTH - slot.depth,
-      parent: { id: parentId },
+      maxDepth: MAX_DEPTH,
+      parent,
       provider: 'spawn',
       delivery: 'parent',
       signal: new AbortController().signal,

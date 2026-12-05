@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** 声明 org-core 依赖的 Host Service（Cordis 依赖注入）。 */
-export const inject = ['subagents', 'timer', 'storageDomain', 'tools', 'sessions', 'workingDirectory']
+export const inject = ['subagents', 'timer', 'storageDomain', 'tools', 'sessions', 'workingDirectory', 'agents']
 
 /** 判断某会话工作目录是否是已初始化的 agent-org 项目（有 org/layout.yml）。 */
 function isOrgProject(cwd: string): boolean {
