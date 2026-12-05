@@ -8,7 +8,43 @@
 
 ## 当前状态
 
-**需求阶段 + 实现方案评审（阶段一 25 项技术细节 + 阶段二 52 决策点）已全部完成，进入实现阶段。**
+**实现阶段**：Step 1–4（工程骨架、adapter 契约、org-presets、roster 建树）已完成并验证。
+下一步是 Step 5（requests 请示协议）。
+
+> **进度真相源是 [docs/06-开发进展.md](docs/06-开发进展.md)**，本节的描述可能滞后，以 06 的总进度表为准。
+
+## 快速开始
+
+### 环境
+
+- 需要 Node.js 18+ 与 pnpm。
+- monorepo 用 pnpm workspace 管理，三个包在 `packages/` 下。
+
+### 构建与测试
+
+```bash
+pnpm install          # 装依赖（typescript、@types/node）
+pnpm build            # 三包构建（org-presets 校验、org-core/org-client 走 tsc）
+pnpm test:contract    # 契约 + 单测（tests/contract/*.test.mjs）
+```
+
+### 安装插件到 DSH
+
+```bash
+pnpm build            # 先构建（dist 不入库，install 前必须 build）
+```
+
+然后在 DSH 里通过 **Plugins** 页安装本地目录，或用 `plugin_manager` 的 `install_bundle` 指向：
+
+- `packages/org-presets`（纯 YAML bundle，通用 preset `org-agent`）
+- `packages/org-core`（Host 插件）
+- `packages/org-client`（Client 插件）
+
+正式分发走 `install_bundle` 的 git URL（monorepo 需 `path:` 指向子包）或 npm registry，不手动 clone。
+
+### 手动验证建树（Step 4）
+
+新开一个会话，工作目录设为 `agent-org/demo-project`（gitignored，含 `org/layout.yml`），会话创建时会自动 spawn 9 个角色（lead + rd/pm/prd/compliance/hr + rd 下的 arch/verify/tester）。
 
 ## 文档
 
@@ -20,7 +56,7 @@
 | [docs/03-实施计划.md](docs/03-实施计划.md) | 实施计划：拓扑序 18 步、独立验收 |
 | [docs/04-org-core-架构图.html](docs/04-org-core-架构图.html) | org-core 系统架构图 |
 | [docs/05-org-client-架构图.html](docs/05-org-client-架构图.html) | org-client 系统架构图 |
-| [docs/06-开发进展.md](docs/06-开发进展.md) | 开发进展台账（逐步实现记录） |
+| [docs/06-开发进展.md](docs/06-开发进展.md) | **开发进展台账：逐步实现记录、验收结果、commit 与遗留（进度真相源）** |
 
 ## 三条核心设计
 
