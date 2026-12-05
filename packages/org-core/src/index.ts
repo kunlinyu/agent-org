@@ -1,7 +1,7 @@
 // org-core：Host 插件入口。
 // Step 4：绑定 adapter，并在树根（hrd，新会话启动且 cwd 为 agent-org 项目）时幂等执行 ensureRoster 建树。
 import { bindAdapters, type Adapters } from './adapter/index.js'
-import { ensureRoster, DEFAULT_LAYOUT } from './roster/index.js'
+import { ensureRoster, loadLayout } from './roster/index.js'
 import type { AgentRef } from './adapter/types.js'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -22,15 +22,20 @@ export function apply(ctx: unknown, _config: unknown): void {
   const adapters: Adapters = bindAdapters(ctx)
   const host = ctx as { on?: unknown }
 
-  const trigger = async (root: AgentRef): Promise<void> => {
+  const trigger = async (root: AgentRef, cwd: string): Promise<void> => {
     try {
-      const result = await ensureRoster(adapters, root, DEFAULT_LAYOUT)
+      const loaded = loadLayout(cwd)
+      if (!loaded.ok) {
+        console.error('[org-core] layout.yml 无效，跳过建树:', loaded.error)
+        return
+      }
+      const result = await ensureRoster(adapters, root, loaded.layout)
       if (result.errors.length > 0) {
         console.error('[org-core] ensureRoster 被拦截:', result.errors.join('; '))
         return
       }
       if (result.spawned.length > 0) {
-        console.log('[org-core] ensureRoster 建树:', result.spawned.join(', '))
+        console.log(`[org-core] ensureRoster 建树（来源=${loaded.source}）:`, result.spawned.join(', '))
       }
     } catch (err) {
       console.error('[org-core] ensureRoster 失败:', err)
@@ -49,6 +54,6 @@ export function apply(ctx: unknown, _config: unknown): void {
     if (header.origin === 'subagent') return
     const cwd = header.cwd
     if (!cwd || !isOrgProject(cwd)) return
-    void trigger(agent)
+    void trigger(agent, cwd)
   })
 }

@@ -11,3 +11,5 @@ export {
   validateLayout,
 } from './layout.js'
 export type { Slot, Layout } from './layout.js'
+export { loadLayout } from './loadLayout.js'
+export type { LoadLayoutResult } from './loadLayout.js'
