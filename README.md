@@ -46,6 +46,12 @@ pnpm build            # 先构建（dist 不入库，install 前必须 build）
 
 新开一个会话，工作目录设为 `agent-org/demo-project`（gitignored，含 `org/layout.yml`），会话创建时会自动 spawn 9 个角色（lead + rd/pm/prd/compliance/hr + rd 下的 arch/verify/tester）。
 
+## 分析工具
+
+`analysis/` 目录存放整体分析工具与报告（后续会逐步扩充），该目录本身不参与统计。
+
+- 生成代码增长曲线：`pnpm chart` → 运行 `analysis/gen-growth.mjs`，按 commit 历史统计 JavaScript（.ts/.js/.mjs）、JSON、Markdown 三类文件的累计行数，并生成 `analysis/code-growth.html`（三条增长曲线，横轴为 commit 序号）。
+
 ## 文档
 
 | 文档 | 内容 |

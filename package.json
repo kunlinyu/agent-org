@@ -11,7 +11,8 @@
     "test:contract": "node --test \"tests/contract/*.test.mjs\"",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "chart": "node analysis/gen-growth.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
