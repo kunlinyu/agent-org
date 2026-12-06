@@ -125,9 +125,12 @@ export async function proposeRoster(
     }
   }
 
+  const note = roster.errors.length > 0
+    ? `；注意：增 spawn 有 ${roster.errors.length} 个失败（${roster.errors.join('; ')}）`
+    : ''
   return {
     ok: true,
-    message: `编制已应用：新增 ${roster.spawned.length} 个、释放 ${released.length} 个`,
+    message: `编制已应用：新增 ${roster.spawned.length} 个、释放 ${released.length} 个${note}`,
     preview: renderProposal(proposal.add, proposal.remove, proposal.reason),
   }
 }
