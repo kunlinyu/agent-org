@@ -1,5 +1,7 @@
 // adapter 收口层汇总：所有 DSH/Cordis 调用统一从这里进入，
 // 后续 roster/requests/tools/projections/gates/clock/cost 一律通过 Adapters 访问宿主。
+// 边界约定：各 bind* 对宿主对象用 any/unknown 透传（org-core 不依赖 cordis 类型包），
+// 其形状由 tests/contract/fixtures/dsh-contract.json 锁定，并在各 Step 动态验证中兜底。
 import { bindSubagent, type SubagentAdapter } from './subagent.js'
 import { bindProjection, type ProjectionAdapter } from './projection.js'
 import { bindTimer, type TimerAdapter } from './timer.js'

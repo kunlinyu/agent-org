@@ -6,6 +6,7 @@ export interface TimerAdapter {
 }
 
 export function bindTimer(ctx: unknown): TimerAdapter {
+  // 同 bindSubagent：边界用 any 透传，形状由 fixture 的 services.timer 锁定。
   const t = (ctx as { timer?: unknown }).timer as any
   return {
     timeout: (cb, delay) => t.timeout(cb, delay),

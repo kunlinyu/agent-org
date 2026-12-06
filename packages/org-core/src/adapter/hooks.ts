@@ -16,6 +16,7 @@ export interface HooksAdapter {
 }
 
 export function bindHooks(ctx: unknown): HooksAdapter {
+  // 同 bindSubagent：事件总线 on 与 tools Service 边界用 any 透传，形状由 fixture 的 events.* 与 services.tools 锁定。
   const on = (ctx as { on?: unknown }).on as any
   const tools = (ctx as { tools?: unknown }).tools as any
   return {

@@ -42,6 +42,7 @@ export interface SubagentAdapter {
 }
 
 export function bindSubagent(ctx: unknown): SubagentAdapter {
+  // 边界用 any 透传（org-core 不引入 cordis 类型包），形状由 fixture 的 services.subagents 锁定 + 动态验证兜底。
   const s = (ctx as { subagents?: unknown }).subagents as any
   return {
     startActivation: (spec) => s.startActivation(spec),
