@@ -2,10 +2,12 @@
 // Step 4：绑定 adapter，并在树根（hrd，新会话启动且 cwd 为 agent-org 项目）时幂等执行 ensureRoster 建树。
 // Step 5：注册请示协议工具 org_request_user / org_answer / org_cancel。
 // Step 6：注册任务/通信工具 org_assign_task / org_update_task / org_report_parent。
+// Step 7：注册执行者/spec 工具 org_spawn_executor / org_release_executor / org_submit_spec / org_review_spec。
 import { bindAdapters, type Adapters } from './adapter/index.js'
 import { ensureRoster, loadLayout } from './roster/index.js'
 import { registerRequestTools } from './requests/index.js'
 import { registerTaskTools } from './tasks/index.js'
+import { registerExecutorTools } from './executors/index.js'
 import type { AgentRef } from './adapter/types.js'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -28,6 +30,8 @@ export function apply(ctx: unknown, _config: unknown): void {
   registerRequestTools(adapters)
   // Step 6：注册任务/通信工具。
   registerTaskTools(adapters)
+  // Step 7：注册执行者/spec 工具。
+  registerExecutorTools(adapters)
   const host = ctx as { on?: unknown }
 
   const trigger = async (root: AgentRef, cwd: string): Promise<void> => {

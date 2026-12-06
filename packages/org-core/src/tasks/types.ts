@@ -8,7 +8,7 @@ export type TaskType = 'arch' | 'dev' | 'test-dev'
 export type TaskStatus = 'todo' | 'doing' | 'reviewing' | 'verifying' | 'done' | 'blocked' | 'waitingUser'
 
 export interface TaskEvent {
-  readonly type: 'created' | 'assigned' | 'updated'
+  readonly type: 'created' | 'assigned' | 'updated' | 'merge-confirmed' | 'released'
   readonly at: string
   /** 操作者槽位（root 为 hrd）。 */
   readonly by?: string
