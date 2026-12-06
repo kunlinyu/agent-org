@@ -202,3 +202,22 @@ test('pause 二次确认 + 全树 steer；resume 全树 steer', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('propose_roster apply 当 spawn 失败时报告 errors（不再假装成功）', async () => {
+  const dir = makeProject()
+  try {
+    bootstrap(makeCtx({ cwd: dir }), {})
+    const root = makeCtx({ cwd: dir })
+    const adapters = makeAdapters()
+    // 让 agents.get 返回 undefined：模拟 parent 非 live agent，导致 ensureRoster 的 spawn 失败。
+    adapters.agents.get = () => undefined
+    const add = [{ id: 'qa', role: '测试负责人', parent: 'rd', depth: 2, resident: true }]
+    await proposeRoster(root, adapters, { add, remove: ['tester'], reason: 'x' })
+
+    const r = await proposeRoster(root, adapters, { apply: true })
+    assert.strictEqual(r.ok, true)
+    assert.match(r.message, /增 spawn 有 \d+ 个失败/, r.message)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
