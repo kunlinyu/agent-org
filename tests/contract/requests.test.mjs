@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { RequestStore, generateRequestId } from '../../packages/org-core/dist/requests/store.js'
-import { requestUser, answerRequest, cancelRequest } from '../../packages/org-core/dist/requests/service.js'
+import { requestUser, answerRequest, cancelRequest, toToolResult } from '../../packages/org-core/dist/requests/service.js'
 
 function makeProject() {
   return mkdtempSync(join(tmpdir(), 'org-requests-'))
@@ -191,4 +191,34 @@ test('answer/cancel 不存在的请求返回 error', async () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('toToolResult：幂等命中返回结构化结果，不抛错', () => {
+  const answered = toToolResult({ ok: false, requestId: 'req-x', status: 'answered', already: 'answered' })
+  assert.deepStrictEqual(answered, {
+    requestId: 'req-x',
+    status: 'answered',
+    message: '该请示已答复，未重复写入事件',
+    alreadyAnswered: true,
+  })
+
+  const canceled = toToolResult({ ok: false, requestId: 'req-x', status: 'canceled', already: 'canceled' })
+  assert.deepStrictEqual(canceled, {
+    requestId: 'req-x',
+    status: 'canceled',
+    message: '该请示已取消，未重复写入事件',
+    alreadyCanceled: true,
+  })
+})
+
+test('toToolResult：真实失败抛错，正常结果不抛', () => {
+  assert.throws(
+    () => toToolResult({ ok: false, requestId: 'req-x', error: 'org_answer 仅限老板（root）调用' }),
+    /仅限老板/,
+  )
+  assert.deepStrictEqual(toToolResult({ ok: true, requestId: 'req-x', status: 'pending' }), {
+    requestId: 'req-x',
+    status: 'pending',
+    message: '请示已创建，等待老板裁决',
+  })
 })

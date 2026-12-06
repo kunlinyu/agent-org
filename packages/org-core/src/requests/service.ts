@@ -1,6 +1,6 @@
 // requests/service：请示协议的业务逻辑（校验 + 幂等 + 权限 + 状态机）。
 // 不直接依赖 DSH 运行时；通过 RequestContext 注入调用者身份与上级判定，便于单测 mock。
-import type { AnswerArgs, CancelArgs, RequestEvent, RequestRecord, RequestUserArgs, ServiceResult } from './types.js'
+import type { AnswerArgs, CancelArgs, RequestEvent, RequestRecord, RequestUserArgs, ServiceResult, ToolResult } from './types.js'
 import { generateRequestId, RequestStore } from './store.js'
 
 /** 工具调用上下文（由 tools.ts 从 DSH 运行时组装）。 */
@@ -162,4 +162,27 @@ export async function cancelRequest(
     store.write(updated)
     return { ok: true, requestId, status: 'canceled' }
   })
+}
+
+/**
+ * ServiceResult → 工具返回结构（纯函数，可单测）。
+ * 幂等命中（already）是正常信息，返回结构化结果而非抛错；
+ * 真正的失败（error）才抛错让模型看到被拒原因。
+ */
+export function toToolResult(r: ServiceResult): ToolResult {
+  if (r.already) {
+    const answered = r.already === 'answered'
+    return {
+      requestId: r.requestId!,
+      status: r.status!,
+      message: answered ? '该请示已答复，未重复写入事件' : '该请示已取消，未重复写入事件',
+      ...(answered ? { alreadyAnswered: true } : { alreadyCanceled: true }),
+    }
+  }
+  if (!r.ok) {
+    throw new Error(r.error ?? '请求失败')
+  }
+  const status = r.status ?? 'pending'
+  const message = status === 'answered' ? '已答复' : status === 'canceled' ? '已取消' : '请示已创建，等待老板裁决'
+  return { requestId: r.requestId!, status, message }
 }

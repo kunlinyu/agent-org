@@ -6,8 +6,7 @@ import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { ROOT_SLOT, type DescendantEntry } from '../roster/index.js'
 import { RequestStore } from './store.js'
-import { answerRequest, cancelRequest, requestUser, type RequestContext } from './service.js'
-import type { ServiceResult, ToolResult } from './types.js'
+import { answerRequest, cancelRequest, requestUser, toToolResult, type RequestContext } from './service.js'
 
 /** 工具执行上下文的最小形状（运行时为 DSH 的 ToolRunContext）。 */
 interface ToolExec {
@@ -101,27 +100,6 @@ async function buildContext(adapters: Adapters, exec: ToolExec): Promise<Request
     callerSlot,
     isSuperiorOf,
     now: () => new Date().toISOString(),
-  }
-}
-
-/** ServiceResult → 工具返回结构；ok=false 时抛错让模型看到被拒原因。 */
-function toToolResult(r: ServiceResult): ToolResult {
-  if (!r.ok) {
-    throw new Error(r.error ?? '请求失败')
-  }
-  const status = r.status ?? 'pending'
-  let message: string
-  if (r.already === 'answered') message = '该请示已答复，未重复写入事件'
-  else if (r.already === 'canceled') message = '该请示已取消，未重复写入事件'
-  else if (status === 'answered') message = '已答复'
-  else if (status === 'canceled') message = '已取消'
-  else message = '请示已创建，等待老板裁决'
-  return {
-    requestId: r.requestId!,
-    status,
-    message,
-    ...(r.already === 'answered' ? { alreadyAnswered: true } : {}),
-    ...(r.already === 'canceled' ? { alreadyCanceled: true } : {}),
   }
 }
 
