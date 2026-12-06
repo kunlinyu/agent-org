@@ -1,0 +1,204 @@
+// ops 契约测试：bootstrap、propose_roster（草案/apply）、status 只读、cost 占位、pause/resume。
+import { test } from 'node:test'
+import assert from 'node:assert'
+import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { bootstrap, proposeRoster, status, costReport, pause, resume } from '../../packages/org-core/dist/ops/service.js'
+
+function makeProject() {
+  return mkdtempSync(join(tmpdir(), 'org-ops-'))
+}
+
+function makeCtx(overrides = {}) {
+  return {
+    cwd: undefined,
+    callerId: 'root-session',
+    callerIsRoot: true,
+    callerSlot: 'hrd',
+    callerAgent: { id: 'root-session' },
+    now: () => new Date('2026-12-06T12:00:00.000Z').toISOString(),
+    ...overrides,
+  }
+}
+
+/** 默认 8 槽位的 descendant 条目（用于 listDescendants mock）。 */
+const DEFAULT_DESCENDANTS = [
+  { id: 's-rd', path: 'rd', parentId: 'root-session', depth: 1 },
+  { id: 's-pm', path: 'pm', parentId: 'root-session', depth: 1 },
+  { id: 's-prd', path: 'prd', parentId: 'root-session', depth: 1 },
+  { id: 's-compliance', path: 'compliance', parentId: 'root-session', depth: 1 },
+  { id: 's-hr', path: 'hr', parentId: 'root-session', depth: 1 },
+  { id: 's-arch', path: 'rd/arch', parentId: 's-rd', depth: 2 },
+  { id: 's-verify', path: 'rd/verify', parentId: 's-rd', depth: 2 },
+  { id: 's-tester', path: 'rd/tester', parentId: 's-rd', depth: 2 },
+]
+
+function makeAdapters(descendants = DEFAULT_DESCENDANTS) {
+  const sent = []
+  const interrupted = []
+  const spawned = []
+  return {
+    sent, interrupted, spawned,
+    subagent: {
+      rootOf: (caller) => ({ id: 'root-session' }),
+      listDescendants: async () => [...descendants],
+      sendMessage: async (_s, _t, content, _o) => { sent.push(content) },
+      interrupt: (id) => { interrupted.push(id) },
+      startActivation: async (spec) => { spawned.push(spec); return { childId: `new-${spec.name}`, name: spec.name, result: Promise.resolve({}), dispose: async () => {} } },
+      resolveName: async () => 's-rd',
+      namesOf: () => ({ self: 'rd' }),
+      resolveMaxDepth: () => 3,
+    },
+    agents: {
+      get: (id) => ({ id }),
+    },
+  }
+}
+
+test('bootstrap 生成 layout.yml + 目录；重复 bootstrap 被拒', () => {
+  const dir = makeProject()
+  try {
+    const root = makeCtx({ cwd: dir })
+    const r = bootstrap(root, {})
+    assert.strictEqual(r.ok, true)
+    assert.ok(existsSync(join(dir, 'org', 'layout.yml')), 'layout.yml 应生成')
+    assert.ok(readFileSync(join(dir, 'org', 'layout.yml'), 'utf8').includes('version: 1'))
+    assert.ok(existsSync(join(dir, 'tasks')))
+
+    const dup = bootstrap(root, {})
+    assert.strictEqual(dup.ok, false)
+    assert.match(dup.error, /已初始化/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('bootstrap 非 root 被拒', () => {
+  const dir = makeProject()
+  try {
+    const r = bootstrap(makeCtx({ cwd: dir, callerIsRoot: false, callerSlot: 'rd' }), {})
+    assert.strictEqual(r.ok, false)
+    assert.match(r.error, /仅限 root/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('propose_roster 提案写草案 + 固定回显，不改 layout', async () => {
+  const dir = makeProject()
+  try {
+    bootstrap(makeCtx({ cwd: dir }), {})
+    const root = makeCtx({ cwd: dir })
+    const adapters = makeAdapters()
+    const add = [{ id: 'qa', role: '测试负责人', parent: 'rd', depth: 2, resident: true }]
+    const r = await proposeRoster(root, adapters, { add, remove: ['tester'], reason: '调整测试线' })
+    assert.strictEqual(r.ok, true)
+    assert.match(r.preview, /新增/, '回显应含新增')
+    assert.match(r.preview, /删除/, '回显应含删除')
+    assert.match(r.preview, /qa/, '回显应含新增槽位名')
+    assert.ok(existsSync(join(dir, 'org', 'roster-proposed.yml')), '草案文件应生成')
+    // layout 未被改（仍 8 槽位，含 tester，不含 qa）。
+    const layoutText = readFileSync(join(dir, 'org', 'layout.yml'), 'utf8')
+    assert.ok(layoutText.includes('tester'))
+    assert.ok(!layoutText.includes('qa'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('propose_roster apply 写回 layout + 增 spawn + 删 drain', async () => {
+  const dir = makeProject()
+  try {
+    bootstrap(makeCtx({ cwd: dir }), {})
+    const root = makeCtx({ cwd: dir })
+    const adapters = makeAdapters()
+    const add = [{ id: 'qa', role: '测试负责人', parent: 'rd', depth: 2, resident: true }]
+    await proposeRoster(root, adapters, { add, remove: ['tester'], reason: 'x' })
+
+    const r = await proposeRoster(root, adapters, { apply: true })
+    assert.strictEqual(r.ok, true)
+    // layout.yml 已写回：qa 在、tester 不在。
+    const layoutText = readFileSync(join(dir, 'org', 'layout.yml'), 'utf8')
+    assert.ok(layoutText.includes('qa'), 'layout 应含新增 qa')
+    assert.ok(!layoutText.includes('tester'), 'layout 不应含被删 tester')
+    // 增 spawn：qa 被 spawn。
+    assert.ok(adapters.spawned.some((s) => s.name === 'qa'), '应 spawn 新增槽位 qa')
+    // 删 drain：tester 被 interrupt。
+    assert.ok(adapters.interrupted.includes('s-tester'), '应 interrupt 被删槽位 tester')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('propose_roster 非 root 被拒', async () => {
+  const dir = makeProject()
+  try {
+    bootstrap(makeCtx({ cwd: dir }), {})
+    const rd = makeCtx({ cwd: dir, callerIsRoot: false, callerSlot: 'rd' })
+    const r = await proposeRoster(rd, makeAdapters(), { add: [] })
+    assert.strictEqual(r.ok, false)
+    assert.match(r.error, /仅限 root/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('status 只读返回树 + 任务统计，不写文件', async () => {
+  const dir = makeProject()
+  try {
+    bootstrap(makeCtx({ cwd: dir }), {})
+    const ctx = makeCtx({ cwd: dir })
+    const r = await status(ctx, makeAdapters())
+    assert.strictEqual(r.ok, true)
+    assert.ok(Array.isArray(r.data.tree), 'tree 应为数组')
+    assert.ok(typeof r.data.taskStats === 'object', 'taskStats 应为对象')
+    // 不写事件：除 layout.yml 外无新文件。
+    assert.ok(!existsSync(join(dir, 'org', 'status.json')), 'status 不应写文件')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('cost_report 仅 hr/root，返回占位', () => {
+  const dir = makeProject()
+  try {
+    const r = costReport(makeCtx({ cwd: dir }), {})
+    assert.strictEqual(r.ok, true)
+    assert.strictEqual(r.data.implemented, false)
+    const denied = costReport(makeCtx({ cwd: dir, callerIsRoot: false, callerSlot: 'rd' }), {})
+    assert.strictEqual(denied.ok, false)
+    assert.match(denied.error, /仅限 HR 或 root/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('pause 二次确认 + 全树 steer；resume 全树 steer', async () => {
+  const dir = makeProject()
+  try {
+    bootstrap(makeCtx({ cwd: dir }), {})
+    const root = makeCtx({ cwd: dir })
+    const adapters = makeAdapters()
+
+    // 第一次（未确认）：只回显，不投递。
+    const p1 = await pause(root, adapters, {})
+    assert.strictEqual(p1.ok, true)
+    assert.match(p1.message, /确认/)
+    assert.strictEqual(adapters.sent.length, 0, '未确认不投递')
+
+    // 确认后：投递全树。
+    const p2 = await pause(root, adapters, { confirm: true })
+    assert.strictEqual(p2.ok, true)
+    assert.strictEqual(adapters.sent.length, DEFAULT_DESCENDANTS.length, '应向全树投递')
+    assert.match(adapters.sent[0][0].text, /停机/)
+
+    // resume：再投递全树。
+    const r = await resume(root, adapters, {})
+    assert.strictEqual(r.ok, true)
+    assert.strictEqual(adapters.sent.length, DEFAULT_DESCENDANTS.length * 2, 'resume 应再投递一轮')
+    assert.match(adapters.sent[DEFAULT_DESCENDANTS.length][0].text, /恢复/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

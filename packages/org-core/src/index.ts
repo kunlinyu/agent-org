@@ -3,11 +3,13 @@
 // Step 5：注册请示协议工具 org_request_user / org_answer / org_cancel。
 // Step 6：注册任务/通信工具 org_assign_task / org_update_task / org_report_parent。
 // Step 7：注册执行者/spec 工具 org_spawn_executor / org_release_executor / org_submit_spec / org_review_spec。
+// Step 8：注册编制/观测/控制/初始化工具。
 import { bindAdapters, type Adapters } from './adapter/index.js'
 import { ensureRoster, loadLayout } from './roster/index.js'
 import { registerRequestTools } from './requests/index.js'
 import { registerTaskTools } from './tasks/index.js'
 import { registerExecutorTools } from './executors/index.js'
+import { registerOpsTools } from './ops/index.js'
 import type { AgentRef } from './adapter/types.js'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -32,6 +34,8 @@ export function apply(ctx: unknown, _config: unknown): void {
   registerTaskTools(adapters)
   // Step 7：注册执行者/spec 工具。
   registerExecutorTools(adapters)
+  // Step 8：注册编制/观测/控制/初始化工具。
+  registerOpsTools(adapters)
   const host = ctx as { on?: unknown }
 
   const trigger = async (root: AgentRef, cwd: string): Promise<void> => {
