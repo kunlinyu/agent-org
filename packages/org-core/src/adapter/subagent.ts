@@ -26,7 +26,12 @@ export interface SubagentAdapter {
   /** spawn 一个本地或外部子代理（V5/V6 的落地路径）。 */
   startActivation(spec: SubagentSpawnSpec): Promise<SubagentHandle>
   /** 向同树内另一成员发消息（V3 降级后的跨 session 通知通道）。 */
-  sendMessage(sender: AgentRef, targetId: SessionId, content: unknown[], options: { readonly signal: unknown }): Promise<string>
+  sendMessage(
+    sender: AgentRef,
+    targetId: SessionId,
+    content: unknown[],
+    options: { readonly signal: unknown },
+  ): Promise<string>
   /** 递归列出子代理树（roster 校验、停滞检测用）。 */
   listDescendants(rootSessionId: SessionId, signal?: unknown): Promise<unknown[]>
   /** 把模型给出的 agent 名字解析为 SessionId。 */

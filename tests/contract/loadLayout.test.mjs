@@ -18,26 +18,31 @@ function makeProject(yamlText) {
 }
 
 test('有 layout.yml 时按文件建树（source=file）', () => {
-  const dir = makeProject([
-    'version: 1',
-    'slots:',
-    '  - id: rd',
-    '    role: 研发总监',
-    '    parent: hrd',
-    '    depth: 1',
-    '    resident: true',
-    '  - id: arch',
-    '    role: 架构师',
-    '    parent: rd',
-    '    depth: 2',
-    '    resident: true',
-  ].join('\n'))
+  const dir = makeProject(
+    [
+      'version: 1',
+      'slots:',
+      '  - id: rd',
+      '    role: 研发总监',
+      '    parent: hrd',
+      '    depth: 1',
+      '    resident: true',
+      '  - id: arch',
+      '    role: 架构师',
+      '    parent: rd',
+      '    depth: 2',
+      '    resident: true',
+    ].join('\n'),
+  )
   try {
     const r = loadLayout(dir)
     assert.ok(r.ok, '应解析成功')
     assert.strictEqual(r.source, 'file')
     assert.strictEqual(r.layout.slots.length, 2, '应读文件而非 DEFAULT_LAYOUT（默认是 8 个）')
-    assert.deepStrictEqual(r.layout.slots.map((s) => s.id), ['rd', 'arch'])
+    assert.deepStrictEqual(
+      r.layout.slots.map((s) => s.id),
+      ['rd', 'arch'],
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -78,15 +83,17 @@ test('version 不支持 → ok:false', () => {
 })
 
 test('字段类型错误 → ok:false', () => {
-  const dir = makeProject([
-    'version: 1',
-    'slots:',
-    '  - id: rd',
-    '    role: 研发总监',
-    '    parent: hrd',
-    '    depth: not-a-number',
-    '    resident: true',
-  ].join('\n'))
+  const dir = makeProject(
+    [
+      'version: 1',
+      'slots:',
+      '  - id: rd',
+      '    role: 研发总监',
+      '    parent: hrd',
+      '    depth: not-a-number',
+      '    resident: true',
+    ].join('\n'),
+  )
   try {
     const r = loadLayout(dir)
     assert.strictEqual(r.ok, false)
@@ -97,20 +104,22 @@ test('字段类型错误 → ok:false', () => {
 })
 
 test('语义校验失败（重名）→ ok:false', () => {
-  const dir = makeProject([
-    'version: 1',
-    'slots:',
-    '  - id: rd',
-    '    role: a',
-    '    parent: hrd',
-    '    depth: 1',
-    '    resident: true',
-    '  - id: rd',
-    '    role: b',
-    '    parent: hrd',
-    '    depth: 1',
-    '    resident: true',
-  ].join('\n'))
+  const dir = makeProject(
+    [
+      'version: 1',
+      'slots:',
+      '  - id: rd',
+      '    role: a',
+      '    parent: hrd',
+      '    depth: 1',
+      '    resident: true',
+      '  - id: rd',
+      '    role: b',
+      '    parent: hrd',
+      '    depth: 1',
+      '    resident: true',
+    ].join('\n'),
+  )
   try {
     const r = loadLayout(dir)
     assert.strictEqual(r.ok, false)

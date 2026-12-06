@@ -71,10 +71,7 @@ test('V6 名字消耗与深度策略', () => {
 })
 
 test('V7 spawn 工具白名单 + agent.inject 时机', () => {
-  const ok =
-    hasEvent('agent/created') &&
-    hasService('tools', 'restrict') &&
-    Boolean(fixture.services['agentPresets'])
+  const ok = hasEvent('agent/created') && hasService('tools', 'restrict') && Boolean(fixture.services['agentPresets'])
   assert.ok(ok, 'agent/created 事件、tools.restrict、agentPresets Service 必须存在')
   verdict('V7', ok, '注入挂载点 agent/created')
 })

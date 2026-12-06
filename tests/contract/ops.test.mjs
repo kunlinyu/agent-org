@@ -4,7 +4,14 @@ import assert from 'node:assert'
 import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { bootstrap, proposeRoster, status, costReport, pause, resume } from '../../packages/org-core/dist/ops/service.js'
+import {
+  bootstrap,
+  proposeRoster,
+  status,
+  costReport,
+  pause,
+  resume,
+} from '../../packages/org-core/dist/ops/service.js'
 
 function makeProject() {
   return mkdtempSync(join(tmpdir(), 'org-ops-'))
@@ -39,13 +46,22 @@ function makeAdapters(descendants = DEFAULT_DESCENDANTS) {
   const interrupted = []
   const spawned = []
   return {
-    sent, interrupted, spawned,
+    sent,
+    interrupted,
+    spawned,
     subagent: {
-      rootOf: (caller) => ({ id: 'root-session' }),
+      rootOf: () => ({ id: 'root-session' }),
       listDescendants: async () => [...descendants],
-      sendMessage: async (_s, _t, content, _o) => { sent.push(content) },
-      interrupt: (id) => { interrupted.push(id) },
-      startActivation: async (spec) => { spawned.push(spec); return { childId: `new-${spec.name}`, name: spec.name, result: Promise.resolve({}), dispose: async () => {} } },
+      sendMessage: async (_s, _t, content, _o) => {
+        sent.push(content)
+      },
+      interrupt: (id) => {
+        interrupted.push(id)
+      },
+      startActivation: async (spec) => {
+        spawned.push(spec)
+        return { childId: `new-${spec.name}`, name: spec.name, result: Promise.resolve({}), dispose: async () => {} }
+      },
       resolveName: async () => 's-rd',
       namesOf: () => ({ self: 'rd' }),
       resolveMaxDepth: () => 3,
@@ -123,7 +139,10 @@ test('propose_roster apply 写回 layout + 增 spawn + 删 drain', async () => {
     assert.ok(layoutText.includes('qa'), 'layout 应含新增 qa')
     assert.ok(!layoutText.includes('tester'), 'layout 不应含被删 tester')
     // 增 spawn：qa 被 spawn。
-    assert.ok(adapters.spawned.some((s) => s.name === 'qa'), '应 spawn 新增槽位 qa')
+    assert.ok(
+      adapters.spawned.some((s) => s.name === 'qa'),
+      '应 spawn 新增槽位 qa',
+    )
     // 删 drain：tester 被 interrupt。
     assert.ok(adapters.interrupted.includes('s-tester'), '应 interrupt 被删槽位 tester')
   } finally {

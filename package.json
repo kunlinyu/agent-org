@@ -8,9 +8,17 @@
     "dev": "pnpm -r --parallel run dev",
     "build": "pnpm -r run build",
     "test": "node --test \"tests/contract/*.test.mjs\"",
-    "test:contract": "node --test \"tests/contract/*.test.mjs\""
+    "test:contract": "node --test \"tests/contract/*.test.mjs\"",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "typescript": "^5.7.2"
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.0.0"
   }
 }

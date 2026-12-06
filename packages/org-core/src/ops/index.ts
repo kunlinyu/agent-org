@@ -1,5 +1,13 @@
 // ops 模块汇总：编制 + 观测 + 控制 + 初始化。
-export { readLayout, writeLayout, readProposal, writeProposal, bootstrapProject, isBootstrapped, PROPOSAL_FILE } from './store.js'
+export {
+  readLayout,
+  writeLayout,
+  readProposal,
+  writeProposal,
+  bootstrapProject,
+  isBootstrapped,
+  PROPOSAL_FILE,
+} from './store.js'
 export { bootstrap, proposeRoster, status, costReport, pause, resume } from './service.js'
 export type { OpsContext } from './service.js'
 export { registerOpsTools } from './tools.js'

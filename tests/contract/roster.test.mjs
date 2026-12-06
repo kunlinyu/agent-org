@@ -59,27 +59,24 @@ test('幂等：已存在的角色不重复 spawn，映射回填', async () => {
 })
 
 test('validateLayout 拦截重名 / 超深度 / parent 不存在', () => {
-  const dup = { version: 1, slots: [
-    { id: 'rd', role: 'a', parent: 'hrd', depth: 1, resident: true },
-    { id: 'rd', role: 'b', parent: 'hrd', depth: 1, resident: true },
-  ] }
+  const dup = {
+    version: 1,
+    slots: [
+      { id: 'rd', role: 'a', parent: 'hrd', depth: 1, resident: true },
+      { id: 'rd', role: 'b', parent: 'hrd', depth: 1, resident: true },
+    ],
+  }
   assert.ok(validateLayout(dup).some((e) => e.includes('重复')))
 
-  const tooDeep = { version: 1, slots: [
-    { id: 'rd', role: 'a', parent: 'hrd', depth: 4, resident: true },
-  ] }
+  const tooDeep = { version: 1, slots: [{ id: 'rd', role: 'a', parent: 'hrd', depth: 4, resident: true }] }
   assert.ok(validateLayout(tooDeep).some((e) => e.includes('深度')))
 
-  const badParent = { version: 1, slots: [
-    { id: 'rd', role: 'a', parent: 'ghost', depth: 1, resident: true },
-  ] }
+  const badParent = { version: 1, slots: [{ id: 'rd', role: 'a', parent: 'ghost', depth: 1, resident: true }] }
   assert.ok(validateLayout(badParent).some((e) => e.includes('parent')))
 })
 
 test('校验失败时 ensureRoster 不 spawn', async () => {
-  const bad = { version: 1, slots: [
-    { id: 'rd', role: 'a', parent: 'ghost', depth: 1, resident: true },
-  ] }
+  const bad = { version: 1, slots: [{ id: 'rd', role: 'a', parent: 'ghost', depth: 1, resident: true }] }
   const a = makeAdapter()
   const r = await ensureRoster(a, ROOT, bad)
   assert.ok(r.errors.length > 0)

@@ -3,15 +3,7 @@
 
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
-import {
-  Layout,
-  Slot,
-  MAX_DEPTH,
-  ROOT_SLOT,
-  topoSorted,
-  slotPath,
-  validateLayout,
-} from './layout.js'
+import { Layout, Slot, MAX_DEPTH, ROOT_SLOT, topoSorted, slotPath, validateLayout } from './layout.js'
 
 /** listDescendants 返回条目的最小形状（运行时为 DSH 的 SubagentDescendantListEntry）。 */
 export interface DescendantEntry {

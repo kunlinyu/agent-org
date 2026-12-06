@@ -3,7 +3,14 @@
 import { generateId, optionalString, optionalStringArray, requireString } from '../shared/index.js'
 import { ReportStore, TaskStore } from './store.js'
 import type {
-  AssignTaskArgs, ReportArgs, ReportRecord, ServiceResult, TaskEvent, TaskRecord, TaskType, UpdateTaskArgs,
+  AssignTaskArgs,
+  ReportArgs,
+  ReportRecord,
+  ServiceResult,
+  TaskEvent,
+  TaskRecord,
+  TaskType,
+  UpdateTaskArgs,
 } from './types.js'
 
 const TASK_TYPES: readonly TaskType[] = ['arch', 'dev', 'test-dev']
@@ -21,11 +28,7 @@ export interface TaskContext {
  * org_assign_task：rd 创建任务（写任务卡）；root 改派（追加 assignee）；pm 排期（milestone）。
  * 校验：pm 不得发明优先级（DEV-3）；改派仅 root；创建仅 rd/root。
  */
-export async function assignTask(
-  ctx: TaskContext,
-  store: TaskStore,
-  args: AssignTaskArgs,
-): Promise<ServiceResult> {
+export async function assignTask(ctx: TaskContext, store: TaskStore, args: AssignTaskArgs): Promise<ServiceResult> {
   const taskId = requireString(args?.taskId, 'taskId')
 
   return store.transact<ServiceResult>(() => {
@@ -36,12 +39,7 @@ export async function assignTask(
   })
 }
 
-function createTask(
-  ctx: TaskContext,
-  store: TaskStore,
-  taskId: string,
-  args: AssignTaskArgs,
-): ServiceResult {
+function createTask(ctx: TaskContext, store: TaskStore, taskId: string, args: AssignTaskArgs): ServiceResult {
   if (!ctx.callerIsRoot && ctx.callerSlot !== 'rd') {
     return { ok: false, taskId, error: 'org_assign_task 创建任务仅限研发总监（rd）' }
   }
@@ -67,8 +65,12 @@ function createTask(
     assignees: [],
     creator: ctx.callerSlot,
     status: 'todo',
-    ...(optionalString(args?.priority, 'priority') !== undefined ? { priority: optionalString(args?.priority, 'priority') } : {}),
-    ...(optionalString(args?.milestone, 'milestone') !== undefined ? { milestone: optionalString(args?.milestone, 'milestone') } : {}),
+    ...(optionalString(args?.priority, 'priority') !== undefined
+      ? { priority: optionalString(args?.priority, 'priority') }
+      : {}),
+    ...(optionalString(args?.milestone, 'milestone') !== undefined
+      ? { milestone: optionalString(args?.milestone, 'milestone') }
+      : {}),
     createdAt: now,
     updatedAt: now,
     events: [createdEvent],
@@ -77,12 +79,7 @@ function createTask(
   return { ok: true, taskId }
 }
 
-function updateAssignment(
-  ctx: TaskContext,
-  store: TaskStore,
-  taskId: string,
-  args: AssignTaskArgs,
-): ServiceResult {
+function updateAssignment(ctx: TaskContext, store: TaskStore, taskId: string, args: AssignTaskArgs): ServiceResult {
   const record = store.read(taskId)
   if (!record) return { ok: false, taskId, error: `任务 ${taskId} 不存在` }
 
@@ -123,11 +120,7 @@ function updateAssignment(
  * org_update_task：任务 owner（当前 assignee / 创建者 / root）更新自己的任务卡。
  * 校验：只操作自己的任务。
  */
-export async function updateTask(
-  ctx: TaskContext,
-  store: TaskStore,
-  args: UpdateTaskArgs,
-): Promise<ServiceResult> {
+export async function updateTask(ctx: TaskContext, store: TaskStore, args: UpdateTaskArgs): Promise<ServiceResult> {
   const taskId = requireString(args?.taskId, 'taskId')
 
   return store.transact<ServiceResult>(() => {
@@ -156,10 +149,21 @@ export async function updateTask(
       ...(estimateMinutes !== undefined ? { estimateMinutes } : {}),
       ...(optionalString(args?.goal, 'goal') !== undefined ? { goal: optionalString(args?.goal, 'goal')! } : {}),
       ...(optionalString(args?.acceptanceCriteria, 'acceptanceCriteria') !== undefined
-        ? { acceptanceCriteria: optionalString(args?.acceptanceCriteria, 'acceptanceCriteria')! } : {}),
-      ...(optionalString(args?.summary, 'summary') !== undefined ? { summary: optionalString(args?.summary, 'summary')! } : {}),
+        ? { acceptanceCriteria: optionalString(args?.acceptanceCriteria, 'acceptanceCriteria')! }
+        : {}),
+      ...(optionalString(args?.summary, 'summary') !== undefined
+        ? { summary: optionalString(args?.summary, 'summary')! }
+        : {}),
       updatedAt: now,
-      events: [...record.events, { type: 'updated', at: now, by: ctx.callerSlot, ...(status !== undefined ? { status: status as TaskRecord['status'] } : {}) }],
+      events: [
+        ...record.events,
+        {
+          type: 'updated',
+          at: now,
+          by: ctx.callerSlot,
+          ...(status !== undefined ? { status: status as TaskRecord['status'] } : {}),
+        },
+      ],
     }
     store.write(updated)
     return { ok: true, taskId }
@@ -195,9 +199,13 @@ export async function reportParent(
       reporter: ctx.callerSlot,
       reporterSessionId: ctx.callerId,
       target,
-      ...(optionalString(args?.status, 'status') !== undefined ? { status: optionalString(args?.status, 'status') } : {}),
+      ...(optionalString(args?.status, 'status') !== undefined
+        ? { status: optionalString(args?.status, 'status') }
+        : {}),
       conclusion,
-      ...(optionalString(args?.blocking, 'blocking') !== undefined ? { blocking: optionalString(args?.blocking, 'blocking') } : {}),
+      ...(optionalString(args?.blocking, 'blocking') !== undefined
+        ? { blocking: optionalString(args?.blocking, 'blocking') }
+        : {}),
       createdAt: ctx.now(),
     }
     reportStore.write(record)

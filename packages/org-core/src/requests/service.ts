@@ -1,7 +1,15 @@
 // requests/service：请示协议的业务逻辑（校验 + 幂等 + 权限 + 状态机）。
 // 不直接依赖 DSH 运行时；通过 RequestContext 注入调用者身份与上级判定，便于单测 mock。
 import { generateId, requireOk, requireString } from '../shared/index.js'
-import type { AnswerArgs, CancelArgs, RequestEvent, RequestRecord, RequestUserArgs, ServiceResult, ToolResult } from './types.js'
+import type {
+  AnswerArgs,
+  CancelArgs,
+  RequestEvent,
+  RequestRecord,
+  RequestUserArgs,
+  ServiceResult,
+  ToolResult,
+} from './types.js'
 import { RequestStore } from './store.js'
 
 /** 工具调用上下文（由 tools.ts 从 DSH 运行时组装）。 */
@@ -94,7 +102,12 @@ export async function answerRequest(
       return { ok: false, requestId, error: `请示单 ${requestId} 不存在` }
     }
     if (record.status !== 'pending') {
-      return { ok: false, requestId, status: record.status, already: record.status === 'answered' ? 'answered' : 'canceled' }
+      return {
+        ok: false,
+        requestId,
+        status: record.status,
+        already: record.status === 'answered' ? 'answered' : 'canceled',
+      }
     }
     const answerEvent: RequestEvent = {
       type: 'answer',
@@ -134,7 +147,12 @@ export async function cancelRequest(
       return { ok: false, requestId, error: `请示单 ${requestId} 不存在` }
     }
     if (record.status !== 'pending') {
-      return { ok: false, requestId, status: record.status, already: record.status === 'answered' ? 'answered' : 'canceled' }
+      return {
+        ok: false,
+        requestId,
+        status: record.status,
+        already: record.status === 'answered' ? 'answered' : 'canceled',
+      }
     }
     const isOrigin = record.originSessionId === ctx.callerId
     const isSuperior = isOrigin ? false : await ctx.isSuperiorOf(ctx.callerId, record.originSessionId)

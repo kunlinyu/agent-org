@@ -42,14 +42,7 @@ function renderReportBody(record: ReportRecord): string {
 
 /** spec 正文。 */
 function renderSpecBody(record: SpecRecord): string {
-  const lines = [
-    `# Spec ${record.taskId}`,
-    '',
-    `**设计说明**：${record.summary}`,
-    '',
-    `**状态**：${record.status}`,
-    '',
-  ]
+  const lines = [`# Spec ${record.taskId}`, '', `**设计说明**：${record.summary}`, '', `**状态**：${record.status}`, '']
   if (record.reviewer) {
     lines.push(`**审批**：${record.reviewer} ${record.status === 'approved' ? '已批准' : '已驳回'}`, '')
     if (record.reviewNote) lines.push(`**审批记录**：${record.reviewNote}`, '')

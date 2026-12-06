@@ -10,7 +10,9 @@ export interface StorageAdapter {
 }
 
 export function bindStorage(ctx: unknown): StorageAdapter {
-  const d = (ctx as { storageDomain?: unknown }).storageDomain as { open: (spec: unknown) => Promise<StorageDomainHandle> }
+  const d = (ctx as { storageDomain?: unknown }).storageDomain as {
+    open: (spec: unknown) => Promise<StorageDomainHandle>
+  }
   return {
     openDomain: (spec) => d.open(spec),
   }

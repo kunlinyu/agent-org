@@ -63,8 +63,8 @@ function definitionProposeRoster(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_propose_roster',
     description:
-      'Propose a roster change (write a draft + fixed preview) or apply a confirmed draft (rewrite layout.yml, spawn additions, drain removals). '
-      + 'Only root. Pass apply=true to execute after confirmation.',
+      'Propose a roster change (write a draft + fixed preview) or apply a confirmed draft (rewrite layout.yml, spawn additions, drain removals). ' +
+      'Only root. Pass apply=true to execute after confirmation.',
     parameters: {
       type: 'object',
       additionalProperties: false,

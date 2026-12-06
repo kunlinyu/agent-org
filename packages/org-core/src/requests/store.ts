@@ -10,12 +10,7 @@ export const REQUESTS_DIR = 'org/requests'
 
 /** 渲染请示正文（给人看；真相在 frontmatter）。 */
 function renderBody(record: RequestRecord): string {
-  const lines: string[] = [
-    `# 请示 ${record.requestId}`,
-    '',
-    `**结论**：${record.summary}`,
-    '',
-  ]
+  const lines: string[] = [`# 请示 ${record.requestId}`, '', `**结论**：${record.summary}`, '']
   if (record.options.length > 0) {
     lines.push('**选项**：')
     record.options.forEach((o, i) => lines.push(`${i + 1}. ${o}`))

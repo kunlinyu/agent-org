@@ -12,7 +12,12 @@ const VALID_TYPES = ['object', 'array', 'string', 'number', 'integer', 'boolean'
 function captureDefs(registerFn) {
   const defs = []
   const adapters = {
-    hooks: { registerTool: (def) => { defs.push(def); return () => {} } },
+    hooks: {
+      registerTool: (def) => {
+        defs.push(def)
+        return () => {}
+      },
+    },
     sessions: { get: () => ({ header: { origin: 'subagent' } }) },
     subagent: { namesOf: () => ({ self: 'rd' }), resolveName: async () => 'x' },
     workingDirectory: { ensure: async () => 'x' },

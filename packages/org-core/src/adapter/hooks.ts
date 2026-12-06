@@ -6,7 +6,9 @@
 //   - `tools` Service 的 `register` / `restrict` / `guard`（V7 工具白名单 + 门禁）
 export interface HooksAdapter {
   onPreExecute(listener: (exec: unknown, next: () => Promise<unknown>) => Promise<unknown>): () => void
-  onPostExecute(listener: (exec: unknown, result: unknown, next: () => Promise<unknown>) => Promise<unknown>): () => void
+  onPostExecute(
+    listener: (exec: unknown, result: unknown, next: () => Promise<unknown>) => Promise<unknown>,
+  ): () => void
   onFsWriteIntent(listener: (target: unknown, actor: unknown, next: () => unknown) => unknown): () => void
   onFsEditIntent(listener: (target: unknown, actor: unknown, next: () => unknown) => unknown): () => void
   onAgentCreated(listener: (payload: unknown) => void | Promise<void>): () => void

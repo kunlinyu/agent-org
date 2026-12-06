@@ -12,16 +12,66 @@
   },
   "services": {
     "subagents": {
-      "methods": ["startActivation", "sendMessage", "listDescendants", "resolveName", "rootOf", "interrupt", "resolveMaxDepth", "drainDescendants", "waitForTreeWork", "namesOf", "registerProvider", "getProvider"]
+      "methods": [
+        "startActivation",
+        "sendMessage",
+        "listDescendants",
+        "resolveName",
+        "rootOf",
+        "interrupt",
+        "resolveMaxDepth",
+        "drainDescendants",
+        "waitForTreeWork",
+        "namesOf",
+        "registerProvider",
+        "getProvider"
+      ]
     },
     "tools": {
-      "methods": ["register", "restrict", "get", "executable", "resolve", "definitions", "schemas", "setExecutor", "execute", "guard", "checkGuards"]
+      "methods": [
+        "register",
+        "restrict",
+        "get",
+        "executable",
+        "resolve",
+        "definitions",
+        "schemas",
+        "setExecutor",
+        "execute",
+        "guard",
+        "checkGuards"
+      ]
     },
     "agents": {
-      "methods": ["turnBoundaryOf", "currentInitiator", "requireInitiator", "withInitiator", "create", "resume", "register", "enter", "announce", "get", "list"]
+      "methods": [
+        "turnBoundaryOf",
+        "currentInitiator",
+        "requireInitiator",
+        "withInitiator",
+        "create",
+        "resume",
+        "register",
+        "enter",
+        "announce",
+        "get",
+        "list"
+      ]
     },
     "agentPresets": {
-      "methods": ["presetForSession", "register", "inspectCompositions", "list", "resolve", "mount", "composeFrom", "composedPreset", "recompose", "select", "acquireScope", "compositionInventory"]
+      "methods": [
+        "presetForSession",
+        "register",
+        "inspectCompositions",
+        "list",
+        "resolve",
+        "mount",
+        "composeFrom",
+        "composedPreset",
+        "recompose",
+        "select",
+        "acquireScope",
+        "compositionInventory"
+      ]
     },
     "timer": {
       "methods": ["timeout", "interval", "throttle", "debounce"]
@@ -30,7 +80,17 @@
       "methods": ["open", "get", "closeAll"]
     },
     "systemPrompt": {
-      "methods": ["section", "getSectionOrder", "getContextOrder", "context", "suppressRuntimeContext", "tools", "variable", "refreshContext", "assemble"]
+      "methods": [
+        "section",
+        "getSectionOrder",
+        "getContextOrder",
+        "context",
+        "suppressRuntimeContext",
+        "tools",
+        "variable",
+        "refreshContext",
+        "assemble"
+      ]
     },
     "agentTeams": {
       "methods": ["isEnabled", "setEnabled", "createTask", "getTask", "listTasks", "updateTask"]

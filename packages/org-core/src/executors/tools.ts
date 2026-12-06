@@ -1,6 +1,13 @@
 // executors/tools：把执行者/spec 暴露为四个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
-import { bindCallerContext, makeStoreCache, renderJson, requireOk, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
+import {
+  bindCallerContext,
+  makeStoreCache,
+  renderJson,
+  requireOk,
+  type LocalToolDefinition,
+  type ToolExec,
+} from '../shared/index.js'
 import { SpecStore, TaskStore } from '../tasks/store.js'
 import { releaseExecutor, reviewSpec, spawnExecutor, submitSpec, type ExecutorContext } from './service.js'
 import type { ServiceResult, ToolResult } from './types.js'
@@ -38,8 +45,8 @@ function definitionSpawnExecutor(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_spawn_executor',
     description:
-      'Spawn an executor subagent under rd. Only rd (or root) may spawn. At most 3 live executors. '
-      + 'The executor does not bind a task here; it claims a task by submitting a spec.',
+      'Spawn an executor subagent under rd. Only rd (or root) may spawn. At most 3 live executors. ' +
+      'The executor does not bind a task here; it claims a task by submitting a spec.',
     parameters: {
       type: 'object',
       additionalProperties: false,

@@ -35,11 +35,7 @@ export function bindAdapters(ctx: unknown): Adapters {
   }
 }
 
-export type {
-  SubagentAdapter,
-  SubagentSpawnSpec,
-  SubagentHandle,
-} from './subagent.js'
+export type { SubagentAdapter, SubagentSpawnSpec, SubagentHandle } from './subagent.js'
 export type { ProjectionAdapter } from './projection.js'
 export type { TimerAdapter } from './timer.js'
 export type { StorageAdapter, StorageDomainHandle } from './storage.js'

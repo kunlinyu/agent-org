@@ -5,9 +5,7 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import { DEFAULT_LAYOUT, validateLayout, type Layout, type Slot } from './layout.js'
 
-export type LoadLayoutResult =
-  | { ok: true; layout: Layout; source: 'file' | 'default' }
-  | { ok: false; error: string }
+export type LoadLayoutResult = { ok: true; layout: Layout; source: 'file' | 'default' } | { ok: false; error: string }
 
 /** 把任意 YAML 解析结果收紧成 Layout 形状（只认 version===1 + slots 数组）。 */
 function coerce(raw: unknown): { layout?: Layout; error?: string } {

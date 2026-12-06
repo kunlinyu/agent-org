@@ -6,7 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SpecStore, TaskStore } from '../../packages/org-core/dist/tasks/store.js'
 import {
-  spawnExecutor, releaseExecutor, submitSpec, reviewSpec, resetExecutorHandles,
+  spawnExecutor,
+  releaseExecutor,
+  submitSpec,
+  reviewSpec,
+  resetExecutorHandles,
 } from '../../packages/org-core/dist/executors/service.js'
 
 function makeProject() {
@@ -38,7 +42,9 @@ function makeAdapters() {
           childId,
           name: spec.name,
           result: Promise.resolve({}),
-          dispose: async () => { disposed.push(childId) },
+          dispose: async () => {
+            disposed.push(childId)
+          },
         }
       },
       resolveName: async () => 'session-rd',
@@ -110,7 +116,12 @@ test('完整闭环：spawn → submit_spec（认领）→ review → merge-confi
     const taskStore = new TaskStore(dir)
     const specStore = new SpecStore(dir)
     const rd = makeCtx({ cwd: dir })
-    const executor = makeCtx({ cwd: dir, callerId: 'session-exec-1', callerSlot: 'exec-1', callerAgent: { id: 'session-exec-1' } })
+    const executor = makeCtx({
+      cwd: dir,
+      callerId: 'session-exec-1',
+      callerSlot: 'exec-1',
+      callerAgent: { id: 'session-exec-1' },
+    })
 
     // 1. spawn 执行者（childId = session-exec-1，与 executor ctx 对齐）。
     const spawned = await spawnExecutor(rd, adapters, {})

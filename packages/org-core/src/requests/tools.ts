@@ -1,7 +1,13 @@
 // requests/tools：把请示协议暴露为三个 org_* 工具（手写 ToolDefinition，不依赖 @deepseek-ai/dsh-tools）。
 // 工具回调里从 exec.agent 取调用者，组装 RequestContext 后交给 service。
 import type { Adapters } from '../adapter/index.js'
-import { bindCallerContext, makeStoreCache, renderJson, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
+import {
+  bindCallerContext,
+  makeStoreCache,
+  renderJson,
+  type LocalToolDefinition,
+  type ToolExec,
+} from '../shared/index.js'
 import type { DescendantEntry } from '../roster/index.js'
 import { RequestStore } from './store.js'
 import { answerRequest, cancelRequest, requestUser, toToolResult, type RequestContext } from './service.js'
@@ -40,9 +46,9 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_request_user',
     description:
-      'Raise one decision request to the boss (org inbox). Use only for matters that will set precedent for '
-      + 'future decisions of the same kind; everything else reports to your direct supervisor instead. '
-      + 'One request asks exactly one question. Non-reversible requests are forced blocking.',
+      'Raise one decision request to the boss (org inbox). Use only for matters that will set precedent for ' +
+      'future decisions of the same kind; everything else reports to your direct supervisor instead. ' +
+      'One request asks exactly one question. Non-reversible requests are forced blocking.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -71,8 +77,8 @@ function definitionAnswer(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_answer',
     description:
-      'Answer a pending decision request by its requestId. Only the boss (root) may answer. '
-      + 'Answering an already-settled request returns its current state without rewriting history.',
+      'Answer a pending decision request by its requestId. Only the boss (root) may answer. ' +
+      'Answering an already-settled request returns its current state without rewriting history.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -98,8 +104,8 @@ function definitionCancel(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_cancel',
     description:
-      'Cancel a pending decision request by its requestId. Only the requester or their direct supervisor may cancel. '
-      + 'Canceling an already-settled request returns its current state without rewriting history.',
+      'Cancel a pending decision request by its requestId. Only the requester or their direct supervisor may cancel. ' +
+      'Canceling an already-settled request returns its current state without rewriting history.',
     parameters: {
       type: 'object',
       additionalProperties: false,

@@ -160,7 +160,11 @@ test('org_report_parent 落 reports/<taskId>/<reportId>.md，目标=创建者', 
     await assignTask(rd, taskStore, { taskId: 'task-7', type: 'dev', goal: 'x', acceptanceCriteria: 'y' })
 
     // 默认目标=创建者，成功。
-    const ok = await reportParent(executor, taskStore, reportStore, { taskId: 'task-7', conclusion: '完成了一半', status: 'doing' })
+    const ok = await reportParent(executor, taskStore, reportStore, {
+      taskId: 'task-7',
+      conclusion: '完成了一半',
+      status: 'doing',
+    })
     assert.strictEqual(ok.ok, true)
     assert.match(ok.reportId, /^report-/)
     const file = join(dir, 'reports', 'task-7', `${ok.reportId}.md`)
@@ -170,7 +174,11 @@ test('org_report_parent 落 reports/<taskId>/<reportId>.md，目标=创建者', 
     assert.ok(text.includes('完成了一半'))
 
     // 指定非创建者 → 拒。
-    const denied = await reportParent(executor, taskStore, reportStore, { taskId: 'task-7', conclusion: 'x', target: 'pm' })
+    const denied = await reportParent(executor, taskStore, reportStore, {
+      taskId: 'task-7',
+      conclusion: 'x',
+      target: 'pm',
+    })
     assert.strictEqual(denied.ok, false)
     assert.match(denied.error, /汇报目标必须是任务创建者/)
   } finally {

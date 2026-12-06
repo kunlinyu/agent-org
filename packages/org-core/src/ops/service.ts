@@ -6,11 +6,15 @@ import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { ensureRoster, validateLayout, type DescendantEntry, type Layout, type Slot } from '../roster/index.js'
 import type { TaskRecord } from '../tasks/types.js'
-import {
-  bootstrapProject, isBootstrapped, readLayout, readProposal, writeLayout, writeProposal,
-} from './store.js'
+import { bootstrapProject, isBootstrapped, readLayout, readProposal, writeLayout, writeProposal } from './store.js'
 import type {
-  BootstrapArgs, CostReportArgs, PauseArgs, ProposeRosterArgs, ResumeArgs, RosterProposal, ServiceResult, StatusArgs,
+  BootstrapArgs,
+  CostReportArgs,
+  PauseArgs,
+  ProposeRosterArgs,
+  ResumeArgs,
+  RosterProposal,
+  ServiceResult,
 } from './types.js'
 
 /** 工具调用上下文。 */
@@ -91,7 +95,13 @@ export async function proposeRoster(
   const reason = args?.reason
 
   if (!apply) {
-    const proposal: RosterProposal = { add, remove, ...(reason !== undefined ? { reason } : {}), proposedAt: ctx.now(), proposedBy: ctx.callerSlot }
+    const proposal: RosterProposal = {
+      add,
+      remove,
+      ...(reason !== undefined ? { reason } : {}),
+      proposedAt: ctx.now(),
+      proposedBy: ctx.callerSlot,
+    }
     writeProposal(ctx.cwd, proposal)
     return { ok: true, preview: renderProposal(add, remove, reason), message: '已写编制草案' }
   }
@@ -125,9 +135,8 @@ export async function proposeRoster(
     }
   }
 
-  const note = roster.errors.length > 0
-    ? `；注意：增 spawn 有 ${roster.errors.length} 个失败（${roster.errors.join('; ')}）`
-    : ''
+  const note =
+    roster.errors.length > 0 ? `；注意：增 spawn 有 ${roster.errors.length} 个失败（${roster.errors.join('; ')}）` : ''
   return {
     ok: true,
     message: `编制已应用：新增 ${roster.spawned.length} 个、释放 ${released.length} 个${note}`,
@@ -163,12 +172,9 @@ async function steerAll(ctx: OpsContext, adapters: SubagentAdapter, content: str
   const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
   let count = 0
   for (const d of descendants) {
-    await adapters.subagent.sendMessage(
-      ctx.callerAgent,
-      d.id,
-      [{ type: 'text', text: content }],
-      { signal: new AbortController().signal },
-    )
+    await adapters.subagent.sendMessage(ctx.callerAgent, d.id, [{ type: 'text', text: content }], {
+      signal: new AbortController().signal,
+    })
     count += 1
   }
   return count
@@ -181,10 +187,15 @@ export async function pause(ctx: OpsContext, adapters: SubagentAdapter, args: Pa
     return {
       ok: true,
       message: '请确认停机',
-      preview: '将向全树 agent 投递停机引导（不 interrupt 当前轮），各 agent 完成当前 turn 后自然 idle。再次调用并 confirm=true 执行。',
+      preview:
+        '将向全树 agent 投递停机引导（不 interrupt 当前轮），各 agent 完成当前 turn 后自然 idle。再次调用并 confirm=true 执行。',
     }
   }
-  const count = await steerAll(ctx, adapters, '停机引导：boss 已发起全面暂停，请完成当前 turn 后停止接活，等待恢复指令。')
+  const count = await steerAll(
+    ctx,
+    adapters,
+    '停机引导：boss 已发起全面暂停，请完成当前 turn 后停止接活，等待恢复指令。',
+  )
   return { ok: true, message: `已向 ${count} 个 agent 投递停机引导` }
 }
 

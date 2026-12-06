@@ -1,6 +1,13 @@
 // tasks/tools：把任务/通信暴露为三个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
-import { bindCallerContext, makeStoreCache, renderJson, requireOk, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
+import {
+  bindCallerContext,
+  makeStoreCache,
+  renderJson,
+  requireOk,
+  type LocalToolDefinition,
+  type ToolExec,
+} from '../shared/index.js'
 import { ReportStore, TaskStore } from './store.js'
 import { assignTask, reportParent, updateTask, type TaskContext } from './service.js'
 import type { ServiceResult, ToolResult } from './types.js'
@@ -38,8 +45,8 @@ function definitionAssignTask(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_assign_task',
     description:
-      'Create or update a task card. Only rd (and root) may create a task; only root may reassign (add an assignee); '
-      + 'only pm (and root) may set milestone; pm must not invent priority (DEV-3). New taskId creates, existing taskId updates.',
+      'Create or update a task card. Only rd (and root) may create a task; only root may reassign (add an assignee); ' +
+      'only pm (and root) may set milestone; pm must not invent priority (DEV-3). New taskId creates, existing taskId updates.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -74,8 +81,8 @@ function definitionUpdateTask(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_update_task',
     description:
-      'Update your own task card (status, estimate, goal, acceptance criteria, summary). '
-      + 'Only the current assignee, the creator, or root may update.',
+      'Update your own task card (status, estimate, goal, acceptance criteria, summary). ' +
+      'Only the current assignee, the creator, or root may update.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -101,8 +108,7 @@ function definitionUpdateTask(adapters: Adapters): LocalToolDefinition {
 function definitionReportParent(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_report_parent',
-    description:
-      'Report to your direct supervisor (the task creator). The report target must equal the task creator.',
+    description: 'Report to your direct supervisor (the task creator). The report target must equal the task creator.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -111,7 +117,10 @@ function definitionReportParent(adapters: Adapters): LocalToolDefinition {
         conclusion: { type: 'string', description: 'One-line conclusion.' },
         status: { type: 'string', description: 'Task status.' },
         blocking: { type: 'string', description: 'Blocking issue, if any.' },
-        target: { type: 'string', description: 'Report recipient; defaults to the task creator, anything else is rejected.' },
+        target: {
+          type: 'string',
+          description: 'Report recipient; defaults to the task creator, anything else is rejected.',
+        },
       },
       required: ['taskId', 'conclusion'],
     },

@@ -6,9 +6,7 @@ import type { SubagentHandle } from '../adapter/subagent.js'
 import { generateId, requireString } from '../shared/index.js'
 import { SpecStore, TaskStore } from '../tasks/store.js'
 import type { SpecEvent, SpecRecord, TaskRecord } from '../tasks/types.js'
-import type {
-  ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, SpawnExecutorArgs, SubmitSpecArgs,
-} from './types.js'
+import type { ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, SpawnExecutorArgs, SubmitSpecArgs } from './types.js'
 
 /** 执行者槽位上限（§4.5 执行者 ×3）。 */
 export const MAX_EXECUTORS = 3
@@ -28,7 +26,6 @@ export interface ExecutorContext {
 }
 
 type SubagentAdapter = Pick<Adapters, 'subagent' | 'agents'>
-
 
 /** 解析 spawn 执行者的 parent（rd 的 live agent）。 */
 async function resolveRdParent(adapters: SubagentAdapter, ctx: ExecutorContext): Promise<AgentRef | undefined> {
@@ -56,7 +53,8 @@ export async function spawnExecutor(
   if (executorHandles.size >= MAX_EXECUTORS) {
     return { ok: false, error: `执行者已达上限 ${MAX_EXECUTORS}（活跃 ${executorHandles.size}），请先释放` }
   }
-  const name = args?.name !== undefined ? requireString(args.name, 'name') : generateId('exec', new Date(ctx.now())).toLowerCase()
+  const name =
+    args?.name !== undefined ? requireString(args.name, 'name') : generateId('exec', new Date(ctx.now())).toLowerCase()
   if (!/^[a-z][a-z0-9-]*$/.test(name)) {
     return { ok: false, error: `执行者实例名非法: "${name}"` }
   }
@@ -157,14 +155,18 @@ export async function submitSpec(
 
     const now = ctx.now()
     // 认领（assignees 空 → 追加自己）。
-    const updated: TaskRecord = task.assignees.length === 0
-      ? {
-          ...task,
-          assignees: [ctx.callerId],
-          updatedAt: now,
-          events: [...task.events, { type: 'assigned' as const, at: now, by: ctx.callerSlot, assignee: ctx.callerId }],
-        }
-      : task
+    const updated: TaskRecord =
+      task.assignees.length === 0
+        ? {
+            ...task,
+            assignees: [ctx.callerId],
+            updatedAt: now,
+            events: [
+              ...task.events,
+              { type: 'assigned' as const, at: now, by: ctx.callerSlot, assignee: ctx.callerId },
+            ],
+          }
+        : task
     if (task.assignees.length === 0) taskStore.write(updated)
 
     const submittedEvent: SpecEvent = { type: 'submitted', at: now, by: ctx.callerSlot, author: ctx.callerId }
