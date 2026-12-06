@@ -44,7 +44,8 @@ export async function bindCallerIdentity(
     callerSlot = ROOT_SLOT
   } else {
     try {
-      callerSlot = adapters.subagent.namesOf(agent).self
+      // namesOf(self) 对 depth 2 返回树路径（rd/arch），取最后一段统一为槽位 id。
+      callerSlot = adapters.subagent.namesOf(agent).self.split('/').pop() ?? callerId
     } catch {
       callerSlot = callerId
     }
