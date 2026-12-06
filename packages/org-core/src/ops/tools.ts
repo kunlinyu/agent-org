@@ -30,7 +30,7 @@ const OUTPUT_SCHEMA = {
     ok: { type: 'boolean' },
     message: { type: 'string' },
     preview: { type: 'string' },
-    data: { type: 'json' },
+    data: { type: 'object', additionalProperties: true },
   },
   required: ['ok', 'message'],
 } as const
