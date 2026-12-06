@@ -1,0 +1,194 @@
+// requests 契约测试：验证请示单落盘、状态机流转、幂等（不重写事件）与权限。
+// 用真实 RequestStore 落临时目录 + mock RequestContext，不依赖 DSH 宿主。
+import { test } from 'node:test'
+import assert from 'node:assert'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { RequestStore, generateRequestId } from '../../packages/org-core/dist/requests/store.js'
+import { requestUser, answerRequest, cancelRequest } from '../../packages/org-core/dist/requests/service.js'
+
+function makeProject() {
+  return mkdtempSync(join(tmpdir(), 'org-requests-'))
+}
+
+function makeCtx(overrides = {}) {
+  return {
+    cwd: undefined,
+    callerId: 'session-rd',
+    callerIsRoot: false,
+    callerSlot: 'rd',
+    isSuperiorOf: async () => false,
+    now: () => new Date('2026-12-05T14:00:00.000Z').toISOString(),
+    ...overrides,
+  }
+}
+
+test('generateRequestId 生成可读有序 id（req-YYYYMMDDTHHmmssSSS）', () => {
+  const id = generateRequestId(new Date('2026-12-05T14:00:00.123Z'))
+  assert.match(id, /^req-\d{8}T\d{9}$/, id)
+})
+
+test('requestUser 写 pending 单据（frontmatter + request 事件）', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const ctx = makeCtx({ cwd: dir })
+    const r = await requestUser(ctx, store, {
+      summary: '是否采用 monorepo 结构',
+      options: ['是', '否'],
+      recommendation: '是',
+      reversible: true,
+      blocking: false,
+    })
+    assert.strictEqual(r.ok, true)
+    assert.strictEqual(r.status, 'pending')
+    assert.match(r.requestId, /^req-/)
+
+    const rec = store.read(r.requestId)
+    assert.ok(rec, '文件应已落盘')
+    assert.strictEqual(rec.status, 'pending')
+    assert.strictEqual(rec.originSessionId, 'session-rd')
+    assert.strictEqual(rec.originSlot, 'rd')
+    assert.strictEqual(rec.summary, '是否采用 monorepo 结构')
+    assert.deepStrictEqual(rec.options, ['是', '否'])
+    assert.strictEqual(rec.reversible, true)
+    assert.strictEqual(rec.blocking, false)
+    assert.strictEqual(rec.read, false)
+    assert.strictEqual(rec.events.length, 1)
+    assert.strictEqual(rec.events[0].type, 'request')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('不可逆请示强制 blocking=true', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const ctx = makeCtx({ cwd: dir })
+    const r = await requestUser(ctx, store, { summary: '删除生产数据', reversible: false })
+    const rec = store.read(r.requestId)
+    assert.strictEqual(rec.blocking, true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('answer 流转 pending→answered，重复回答幂等不重写事件', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const requester = makeCtx({ cwd: dir })
+    const boss = makeCtx({ cwd: dir, callerId: 'session-root', callerIsRoot: true, callerSlot: 'hrd' })
+
+    const created = await requestUser(requester, store, { summary: '选择技术栈' })
+    const id = created.requestId
+
+    const a1 = await answerRequest(boss, store, { requestId: id, answer: '用 TypeScript' })
+    assert.strictEqual(a1.ok, true)
+    assert.strictEqual(a1.status, 'answered')
+    let rec = store.read(id)
+    assert.strictEqual(rec.status, 'answered')
+    assert.strictEqual(rec.read, true)
+    assert.strictEqual(rec.events.length, 2)
+    assert.strictEqual(rec.events[1].type, 'answer')
+    assert.strictEqual(rec.events[1].answer, '用 TypeScript')
+
+    // 幂等：重复回答返回已答、不追加事件。
+    const a2 = await answerRequest(boss, store, { requestId: id, answer: '改用 Go' })
+    assert.strictEqual(a2.ok, false)
+    assert.strictEqual(a2.already, 'answered')
+    rec = store.read(id)
+    assert.strictEqual(rec.events.length, 2, '重复回答不得重写事件')
+    assert.strictEqual(rec.events[1].answer, '用 TypeScript', '原始回答不被覆盖')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('非 root 调用 answer 被拒', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const requester = makeCtx({ cwd: dir })
+    const created = await requestUser(requester, store, { summary: 'x' })
+    await assert.rejects(
+      () => answerRequest(requester, store, { requestId: created.requestId, answer: 'y' }),
+      /仅限老板/,
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('cancel 流转 pending→canceled（发起者），重复取消幂等', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const requester = makeCtx({ cwd: dir })
+    const created = await requestUser(requester, store, { summary: 'x' })
+    const id = created.requestId
+
+    const c1 = await cancelRequest(requester, store, { requestId: id, reason: '不用问了' })
+    assert.strictEqual(c1.ok, true)
+    assert.strictEqual(c1.status, 'canceled')
+    let rec = store.read(id)
+    assert.strictEqual(rec.status, 'canceled')
+    assert.strictEqual(rec.events.length, 2)
+    assert.strictEqual(rec.events[1].type, 'cancel')
+
+    const c2 = await cancelRequest(requester, store, { requestId: id })
+    assert.strictEqual(c2.ok, false)
+    assert.strictEqual(c2.already, 'canceled')
+    rec = store.read(id)
+    assert.strictEqual(rec.events.length, 2, '重复取消不得重写事件')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('直属上级可取消，非发起者且非上级被拒', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const requester = makeCtx({ cwd: dir, callerId: 'session-arch', callerSlot: 'arch' })
+    const created = await requestUser(requester, store, { summary: 'x' })
+    const id = created.requestId
+
+    // 上级（isSuperiorOf 返回 true）可取消。
+    const superior = makeCtx({
+      cwd: dir,
+      callerId: 'session-rd',
+      callerSlot: 'rd',
+      isSuperiorOf: async (cid, oid) => cid === 'session-rd' && oid === 'session-arch',
+    })
+    const bySuperior = await cancelRequest(superior, store, { requestId: id })
+    assert.strictEqual(bySuperior.ok, true)
+
+    // 重新发起，非上级被拒。
+    const created2 = await requestUser(requester, store, { summary: 'y' })
+    const stranger = makeCtx({ cwd: dir, callerId: 'session-pm', callerSlot: 'pm' })
+    const denied = await cancelRequest(stranger, store, { requestId: created2.requestId })
+    assert.strictEqual(denied.ok, false)
+    assert.match(denied.error, /仅限发起者本人或其直属上级/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('answer/cancel 不存在的请求返回 error', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const boss = makeCtx({ cwd: dir, callerIsRoot: true })
+    const a = await answerRequest(boss, store, { requestId: 'req-nope', answer: 'x' })
+    assert.strictEqual(a.ok, false)
+    assert.match(a.error, /不存在/)
+    const c = await cancelRequest(makeCtx({ cwd: dir }), store, { requestId: 'req-nope' })
+    assert.strictEqual(c.ok, false)
+    assert.match(c.error, /不存在/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

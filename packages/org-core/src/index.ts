@@ -1,7 +1,9 @@
 // org-core：Host 插件入口。
 // Step 4：绑定 adapter，并在树根（hrd，新会话启动且 cwd 为 agent-org 项目）时幂等执行 ensureRoster 建树。
+// Step 5：注册请示协议工具 org_request_user / org_answer / org_cancel。
 import { bindAdapters, type Adapters } from './adapter/index.js'
 import { ensureRoster, loadLayout } from './roster/index.js'
+import { registerRequestTools } from './requests/index.js'
 import type { AgentRef } from './adapter/types.js'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -20,6 +22,8 @@ function isOrgProject(cwd: string): boolean {
 
 export function apply(ctx: unknown, _config: unknown): void {
   const adapters: Adapters = bindAdapters(ctx)
+  // Step 5：注册请示协议工具（全局注册，所有 agent 可见；权限在 service 层校验）。
+  registerRequestTools(adapters)
   const host = ctx as { on?: unknown }
 
   const trigger = async (root: AgentRef, cwd: string): Promise<void> => {
