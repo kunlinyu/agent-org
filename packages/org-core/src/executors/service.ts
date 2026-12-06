@@ -144,7 +144,8 @@ export async function submitSpec(
   specStore: SpecStore,
   args: SubmitSpecArgs,
 ): Promise<ServiceResult> {
-  if (!ctx.callerSlot.startsWith('exec-')) {
+  // 执行者身份：用 spawn 时登记的句柄判断（namesOf().self 对 depth 2 返回树路径 rd/exec-x，不能当槽位 id 用）。
+  if (!executorHandles.has(ctx.callerId)) {
     return { ok: false, error: 'org_submit_spec 仅限执行者调用' }
   }
   const taskId = requireString(args?.taskId, 'taskId')

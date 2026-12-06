@@ -143,6 +143,7 @@ test('完整闭环：spawn → submit_spec（认领）→ review → merge-confi
 })
 
 test('submit_spec 仅执行者可用', async () => {
+  resetExecutorHandles()
   const dir = makeProject()
   try {
     const taskStore = new TaskStore(dir)
@@ -158,11 +159,15 @@ test('submit_spec 仅执行者可用', async () => {
 })
 
 test('review_spec 仅 rd/root 可用，且不能重复评审', async () => {
+  resetExecutorHandles()
   const dir = makeProject()
   try {
+    const adapters = makeAdapters()
     const taskStore = new TaskStore(dir)
     const specStore = new SpecStore(dir)
     const rd = makeCtx({ cwd: dir })
+    // spawn 登记执行者句柄（submitSpec 用 executorHandles.has(callerId) 判身份）。
+    await spawnExecutor(rd, adapters, {})
     const executor = makeCtx({ cwd: dir, callerId: 'session-exec-1', callerSlot: 'exec-1' })
     writeTask(taskStore, 'task-1')
     await submitSpec(executor, taskStore, specStore, { taskId: 'task-1', summary: 'x' })
