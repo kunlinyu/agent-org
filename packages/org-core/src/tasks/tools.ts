@@ -1,20 +1,9 @@
 // tasks/tools：把任务/通信暴露为三个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
-import { bindCallerIdentity, renderJson, type ToolExec } from '../shared/index.js'
+import { bindCallerContext, makeStoreCache, renderJson, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
 import { ReportStore, TaskStore } from './store.js'
 import { assignTask, reportParent, updateTask, type TaskContext } from './service.js'
 import type { ServiceResult, ToolResult } from './types.js'
-
-interface LocalToolDefinition {
-  readonly name: string
-  readonly description: string
-  readonly parameters: unknown
-  readonly output: {
-    readonly schema: unknown
-    render(args: unknown, value: unknown): Array<{ type: 'text'; text: string }>
-  }
-  execute(args: unknown, exec: ToolExec): Promise<unknown>
-}
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -28,30 +17,11 @@ const OUTPUT_SCHEMA = {
   required: ['ok', 'message'],
 } as const
 
-const taskStores = new Map<string, TaskStore>()
-const reportStores = new Map<string, ReportStore>()
+const taskStoreFor = makeStoreCache((cwd: string) => new TaskStore(cwd))
+const reportStoreFor = makeStoreCache((cwd: string) => new ReportStore(cwd))
 
-function taskStoreFor(cwd: string): TaskStore {
-  let s = taskStores.get(cwd)
-  if (!s) { s = new TaskStore(cwd); taskStores.set(cwd, s) }
-  return s
-}
-
-function reportStoreFor(cwd: string): ReportStore {
-  let s = reportStores.get(cwd)
-  if (!s) { s = new ReportStore(cwd); reportStores.set(cwd, s) }
-  return s
-}
-
-async function buildContext(adapters: Adapters, exec: ToolExec): Promise<TaskContext> {
-  const id = await bindCallerIdentity(adapters, exec)
-  return {
-    cwd: id.cwd,
-    callerId: id.callerId,
-    callerIsRoot: id.callerIsRoot,
-    callerSlot: id.callerSlot,
-    now: () => new Date().toISOString(),
-  }
+function buildContext(adapters: Adapters, exec: ToolExec): Promise<TaskContext> {
+  return bindCallerContext(adapters, exec)
 }
 
 function toToolResult(r: ServiceResult): ToolResult {

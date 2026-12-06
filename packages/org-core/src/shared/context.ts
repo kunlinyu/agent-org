@@ -56,3 +56,13 @@ export async function bindCallerIdentity(
   }
   return { callerId, callerIsRoot, callerSlot, cwd, callerAgent: agent }
 }
+
+/** bindCallerIdentity + 当前时间源（now），供各 tools.ts 组装领域 Context，避免重复实现 now()。 */
+export async function bindCallerContext(
+  adapters: Adapters,
+  exec: ToolExec,
+  requireOrg = true,
+): Promise<CallerIdentity & { readonly now: () => string }> {
+  const id = await bindCallerIdentity(adapters, exec, requireOrg)
+  return { ...id, now: () => new Date().toISOString() }
+}

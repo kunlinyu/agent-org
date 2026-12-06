@@ -1,19 +1,8 @@
 // ops/tools：把编制/观测/控制/初始化暴露为六个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
-import { bindCallerIdentity, renderJson, type ToolExec } from '../shared/index.js'
+import { bindCallerContext, renderJson, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
 import { bootstrap, costReport, pause, proposeRoster, resume, status, type OpsContext } from './service.js'
 import type { ServiceResult, ToolResult } from './types.js'
-
-interface LocalToolDefinition {
-  readonly name: string
-  readonly description: string
-  readonly parameters: unknown
-  readonly output: {
-    readonly schema: unknown
-    render(args: unknown, value: unknown): Array<{ type: 'text'; text: string }>
-  }
-  execute(args: unknown, exec: ToolExec): Promise<unknown>
-}
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -42,16 +31,8 @@ const SLOT_SCHEMA = {
 
 const EMPTY_PARAMS = { type: 'object', additionalProperties: false, properties: {} } as const
 
-async function buildContext(adapters: Adapters, exec: ToolExec, requireOrg = true): Promise<OpsContext> {
-  const id = await bindCallerIdentity(adapters, exec, requireOrg)
-  return {
-    cwd: id.cwd,
-    callerId: id.callerId,
-    callerIsRoot: id.callerIsRoot,
-    callerSlot: id.callerSlot,
-    callerAgent: id.callerAgent,
-    now: () => new Date().toISOString(),
-  }
+function buildContext(adapters: Adapters, exec: ToolExec, requireOrg = true): Promise<OpsContext> {
+  return bindCallerContext(adapters, exec, requireOrg)
 }
 
 function toToolResult(r: ServiceResult): ToolResult {

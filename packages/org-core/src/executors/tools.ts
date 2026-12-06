@@ -1,20 +1,9 @@
 // executors/tools：把执行者/spec 暴露为四个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
-import { bindCallerIdentity, renderJson, type ToolExec } from '../shared/index.js'
+import { bindCallerContext, makeStoreCache, renderJson, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
 import { SpecStore, TaskStore } from '../tasks/store.js'
 import { releaseExecutor, reviewSpec, spawnExecutor, submitSpec, type ExecutorContext } from './service.js'
 import type { ServiceResult, ToolResult } from './types.js'
-
-interface LocalToolDefinition {
-  readonly name: string
-  readonly description: string
-  readonly parameters: unknown
-  readonly output: {
-    readonly schema: unknown
-    render(args: unknown, value: unknown): Array<{ type: 'text'; text: string }>
-  }
-  execute(args: unknown, exec: ToolExec): Promise<unknown>
-}
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -28,31 +17,11 @@ const OUTPUT_SCHEMA = {
   required: ['ok', 'message'],
 } as const
 
-const taskStores = new Map<string, TaskStore>()
-const specStores = new Map<string, SpecStore>()
+const taskStoreFor = makeStoreCache((cwd: string) => new TaskStore(cwd))
+const specStoreFor = makeStoreCache((cwd: string) => new SpecStore(cwd))
 
-function taskStoreFor(cwd: string): TaskStore {
-  let s = taskStores.get(cwd)
-  if (!s) { s = new TaskStore(cwd); taskStores.set(cwd, s) }
-  return s
-}
-
-function specStoreFor(cwd: string): SpecStore {
-  let s = specStores.get(cwd)
-  if (!s) { s = new SpecStore(cwd); specStores.set(cwd, s) }
-  return s
-}
-
-async function buildContext(adapters: Adapters, exec: ToolExec): Promise<ExecutorContext> {
-  const id = await bindCallerIdentity(adapters, exec)
-  return {
-    cwd: id.cwd,
-    callerId: id.callerId,
-    callerIsRoot: id.callerIsRoot,
-    callerSlot: id.callerSlot,
-    callerAgent: id.callerAgent,
-    now: () => new Date().toISOString(),
-  }
+function buildContext(adapters: Adapters, exec: ToolExec): Promise<ExecutorContext> {
+  return bindCallerContext(adapters, exec)
 }
 
 function toToolResult(r: ServiceResult): ToolResult {

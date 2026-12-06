@@ -1,22 +1,10 @@
 // requests/tools：把请示协议暴露为三个 org_* 工具（手写 ToolDefinition，不依赖 @deepseek-ai/dsh-tools）。
 // 工具回调里从 exec.agent 取调用者，组装 RequestContext 后交给 service。
 import type { Adapters } from '../adapter/index.js'
-import { bindCallerIdentity, renderJson, type ToolExec } from '../shared/index.js'
+import { bindCallerContext, makeStoreCache, renderJson, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
 import type { DescendantEntry } from '../roster/index.js'
 import { RequestStore } from './store.js'
 import { answerRequest, cancelRequest, requestUser, toToolResult, type RequestContext } from './service.js'
-
-/** 手写工具定义的最小形状（满足 tools.register 的运行时校验）。 */
-interface LocalToolDefinition {
-  readonly name: string
-  readonly description: string
-  readonly parameters: unknown
-  readonly output: {
-    readonly schema: unknown
-    render(args: unknown, value: unknown): Array<{ type: 'text'; text: string }>
-  }
-  execute(args: unknown, exec: ToolExec): Promise<unknown>
-}
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -32,33 +20,20 @@ const OUTPUT_SCHEMA = {
 } as const
 
 /** 按项目目录缓存 store，保证同一目录共享串行队列。 */
-const stores = new Map<string, RequestStore>()
-
-function getStore(cwd: string): RequestStore {
-  let store = stores.get(cwd)
-  if (!store) {
-    store = new RequestStore(cwd)
-    stores.set(cwd, store)
-  }
-  return store
-}
+const getStore = makeStoreCache((cwd: string) => new RequestStore(cwd))
 
 /** 从工具执行上下文组装 RequestContext（含调用者身份 + 上级判定）。 */
 async function buildContext(adapters: Adapters, exec: ToolExec): Promise<RequestContext> {
-  const id = await bindCallerIdentity(adapters, exec)
+  const base = await bindCallerContext(adapters, exec)
   const isSuperiorOf = async (candidateId: string, originSessionId: string): Promise<boolean> => {
-    const root = adapters.subagent.rootOf(id.callerAgent)
+    const root = adapters.subagent.rootOf(base.callerAgent)
     const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
     for (const d of descendants) {
       if (d.id === originSessionId) return d.parentId === candidateId
     }
     return false
   }
-  return {
-    ...id,
-    isSuperiorOf,
-    now: () => new Date().toISOString(),
-  }
+  return { ...base, isSuperiorOf }
 }
 
 function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
