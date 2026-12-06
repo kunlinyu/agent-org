@@ -11,7 +11,7 @@
 
 > **进度真相源 = `docs/06-开发进展.md`**。本文件或 README 里的进度描述可能滞后，一律以 06 为准。
 >
-> 最近进度快照（截至本文件最后更新）：**Step 1–4 已完成并验证，下一步是 Step 5（requests 请示协议）**。
+> 最近进度快照（截至本文件最后更新）：**Step 1–8 已完成并验证（含两轮重构），下一步是 Step 9（projections 投影）**。
 
 ## 仓库规则
 
@@ -58,7 +58,7 @@
 
 - 三个包（在 `packages/` 下）：
   - `@local/org-presets`：纯 YAML bundle，声明通用 preset `org-agent`。
-  - `@local/org-core`：Host 插件（adapter 收口 + roster 建树，后续加 requests/tools/projections/gates/clock/cost）。
+  - `@local/org-core`：Host 插件（adapter 收口 + roster 建树 + requests/tools 工具，后续加 projections/gates/clock/cost）。
   - `@local/org-client`：Client 插件（目前空壳，收件箱面板 Step 12 起）。
 - `tests/contract/`：契约测试（`v1-v7.test.mjs`）+ 单测（`roster.test.mjs` + `smoke.test.mjs`）+ `fixtures/dsh-contract.json`（DSH API 契约基线，锁定 0.2.2-rc.3）。
 - 测试项目目录：`demo-project/`（gitignored，含 `org/layout.yml`，用于手动验证建树）。

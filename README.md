@@ -8,8 +8,8 @@
 
 ## 当前状态
 
-**实现阶段**：Step 1–4（工程骨架、adapter 契约、org-presets、roster 建树）已完成并验证。
-下一步是 Step 5（requests 请示协议）。
+**实现阶段**：Step 1–8 已完成并验证（工程骨架、adapter 契约、org-presets、roster 建树、requests 请示协议、tools 三批工具），另完成两轮重构（抽 shared 层、callerSlot 语义统一）。
+下一步是 Step 9–11（projections 投影 / gates 门禁 / clock + cost）。
 
 > **进度真相源是 [docs/06-开发进展.md](docs/06-开发进展.md)**，本节的描述可能滞后，以 06 的总进度表为准。
 
