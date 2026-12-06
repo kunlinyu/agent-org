@@ -1,6 +1,6 @@
 // tasks/tools：把任务/通信暴露为三个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
-import { bindCallerContext, makeStoreCache, renderJson, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
+import { bindCallerContext, makeStoreCache, renderJson, requireOk, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
 import { ReportStore, TaskStore } from './store.js'
 import { assignTask, reportParent, updateTask, type TaskContext } from './service.js'
 import type { ServiceResult, ToolResult } from './types.js'
@@ -25,7 +25,7 @@ function buildContext(adapters: Adapters, exec: ToolExec): Promise<TaskContext> 
 }
 
 function toToolResult(r: ServiceResult): ToolResult {
-  if (!r.ok) throw new Error(r.error ?? '请求失败')
+  requireOk(r)
   return {
     ok: true,
     ...(r.taskId !== undefined ? { taskId: r.taskId } : {}),

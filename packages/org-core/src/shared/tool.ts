@@ -34,3 +34,12 @@ export function makeStoreCache<T>(factory: (cwd: string) => T): (cwd: string) =>
     return value
   }
 }
+
+/**
+ * 错误通道统一：service 层用 {ok:false,error} 表达业务/权限拒绝（不抛），
+ * 工具层在这里统一转成抛错，让模型看到 error 文案；
+ * 输入形状校验（requireString 等）则直接抛错（fail-fast），两种约定各司其职。
+ */
+export function requireOk(r: { ok: boolean; error?: string }): void {
+  if (!r.ok) throw new Error(r.error ?? '请求失败')
+}

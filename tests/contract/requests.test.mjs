@@ -114,10 +114,9 @@ test('非 root 调用 answer 被拒', async () => {
     const store = new RequestStore(dir)
     const requester = makeCtx({ cwd: dir })
     const created = await requestUser(requester, store, { summary: 'x' })
-    await assert.rejects(
-      () => answerRequest(requester, store, { requestId: created.requestId, answer: 'y' }),
-      /仅限老板/,
-    )
+    const r = await answerRequest(requester, store, { requestId: created.requestId, answer: 'y' })
+    assert.strictEqual(r.ok, false)
+    assert.match(r.error, /仅限老板/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

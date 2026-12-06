@@ -1,6 +1,6 @@
 // requests/service：请示协议的业务逻辑（校验 + 幂等 + 权限 + 状态机）。
 // 不直接依赖 DSH 运行时；通过 RequestContext 注入调用者身份与上级判定，便于单测 mock。
-import { generateId, requireString } from '../shared/index.js'
+import { generateId, requireOk, requireString } from '../shared/index.js'
 import type { AnswerArgs, CancelArgs, RequestEvent, RequestRecord, RequestUserArgs, ServiceResult, ToolResult } from './types.js'
 import { RequestStore } from './store.js'
 
@@ -85,7 +85,7 @@ export async function answerRequest(
   const requestId = requireString(args?.requestId, 'requestId')
   const answer = requireString(args?.answer, 'answer')
   if (!ctx.callerIsRoot) {
-    throw new Error('org_answer 仅限老板（root）调用')
+    return { ok: false, requestId, error: 'org_answer 仅限老板（root）调用' }
   }
 
   return store.transact<ServiceResult>(() => {
@@ -172,9 +172,7 @@ export function toToolResult(r: ServiceResult): ToolResult {
       ...(answered ? { alreadyAnswered: true } : { alreadyCanceled: true }),
     }
   }
-  if (!r.ok) {
-    throw new Error(r.error ?? '请求失败')
-  }
+  requireOk(r)
   const status = r.status ?? 'pending'
   const message = status === 'answered' ? '已答复' : status === 'canceled' ? '已取消' : '请示已创建，等待老板裁决'
   return { requestId: r.requestId!, status, message }

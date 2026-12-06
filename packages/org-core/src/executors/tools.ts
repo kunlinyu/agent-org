@@ -1,6 +1,6 @@
 // executors/tools：把执行者/spec 暴露为四个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
-import { bindCallerContext, makeStoreCache, renderJson, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
+import { bindCallerContext, makeStoreCache, renderJson, requireOk, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
 import { SpecStore, TaskStore } from '../tasks/store.js'
 import { releaseExecutor, reviewSpec, spawnExecutor, submitSpec, type ExecutorContext } from './service.js'
 import type { ServiceResult, ToolResult } from './types.js'
@@ -25,7 +25,7 @@ function buildContext(adapters: Adapters, exec: ToolExec): Promise<ExecutorConte
 }
 
 function toToolResult(r: ServiceResult): ToolResult {
-  if (!r.ok) throw new Error(r.error ?? '请求失败')
+  requireOk(r)
   return {
     ok: true,
     ...(r.taskId !== undefined ? { taskId: r.taskId } : {}),

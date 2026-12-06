@@ -1,6 +1,6 @@
 // ops/tools：把编制/观测/控制/初始化暴露为六个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
-import { bindCallerContext, renderJson, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
+import { bindCallerContext, renderJson, requireOk, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
 import { bootstrap, costReport, pause, proposeRoster, resume, status, type OpsContext } from './service.js'
 import type { ServiceResult, ToolResult } from './types.js'
 
@@ -36,7 +36,7 @@ function buildContext(adapters: Adapters, exec: ToolExec, requireOrg = true): Pr
 }
 
 function toToolResult(r: ServiceResult): ToolResult {
-  if (!r.ok) throw new Error(r.error ?? '请求失败')
+  requireOk(r)
   return {
     ok: true,
     message: r.message ?? '已处理',
