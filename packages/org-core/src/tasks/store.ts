@@ -1,22 +1,12 @@
-// tasks/store：任务卡（tasks/<taskId>/task.md）与汇报（reports/<taskId>/<reportId>.md）的落盘。
-// 复用 Step 5 请示单模式：YAML frontmatter + 正文、串行唯一写入者、tmp→rename 原子写。
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { parse, stringify } from 'yaml'
-import type { ReportRecord, TaskRecord } from './types.js'
+// tasks/store：任务卡（tasks/<taskId>/task.md）、汇报（reports/<taskId>/<reportId>.md）、spec（tasks/<taskId>/spec.md）的落盘。
+// 复用 shared：YAML frontmatter + 串行唯一写入者 + tmp→rename 原子写。
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseFrontmatter, serializeFrontmatter, SerializedStore } from '../shared/index.js'
+import type { ReportRecord, SpecRecord, TaskRecord } from './types.js'
 
 export const TASKS_DIR = 'tasks'
 export const REPORTS_DIR = 'reports'
-
-/** 生成可读有序的 id（本地时间，含毫秒防同秒碰撞）。 */
-export function generateId(prefix: string, date: Date): string {
-  const p = (n: number, w: number): string => String(n).padStart(w, '0')
-  return [
-    prefix, '-',
-    p(date.getFullYear(), 4), p(date.getMonth() + 1, 2), p(date.getDate(), 2),
-    'T', p(date.getHours(), 2), p(date.getMinutes(), 2), p(date.getSeconds(), 2), p(date.getMilliseconds(), 3),
-  ].join('')
-}
 
 /** 任务卡正文（给人看；真相在 frontmatter）。 */
 function renderTaskBody(record: TaskRecord): string {
@@ -28,15 +18,9 @@ function renderTaskBody(record: TaskRecord): string {
     `**验收标准**：${record.acceptanceCriteria}`,
     '',
   ]
-  if (record.subdirs.length > 0) {
-    lines.push(`**涉及子目录**：${record.subdirs.join(', ')}`, '')
-  }
-  if (record.dependencies.length > 0) {
-    lines.push(`**依赖任务**：${record.dependencies.join(', ')}`, '')
-  }
-  if (record.assignees.length > 0) {
-    lines.push(`**当前执行者**：${record.assignees[record.assignees.length - 1]}`, '')
-  }
+  if (record.subdirs.length > 0) lines.push(`**涉及子目录**：${record.subdirs.join(', ')}`, '')
+  if (record.dependencies.length > 0) lines.push(`**依赖任务**：${record.dependencies.join(', ')}`, '')
+  if (record.assignees.length > 0) lines.push(`**当前执行者**：${record.assignees[record.assignees.length - 1]}`, '')
   lines.push(`**状态**：${record.status}`, '')
   return lines.join('\n')
 }
@@ -56,38 +40,21 @@ function renderReportBody(record: ReportRecord): string {
   return lines.join('\n')
 }
 
-function serialize(record: object, body: string): string {
-  return `---\n${stringify(record, { lineWidth: 0 })}---\n\n${body}`
-}
-
-function parseFrontmatter(text: string): unknown {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
-  if (!m) throw new Error('文件格式非法：缺少 YAML frontmatter')
-  const raw = parse(m[1]) as unknown
-  if (typeof raw !== 'object' || raw === null) throw new Error('frontmatter 不是对象')
-  return raw
-}
-
-/** 串行队列：保证同一目录内的读写事务不交错（唯一写入者）。 */
-abstract class SerializedStore {
-  private queue: Promise<unknown> = Promise.resolve()
-  constructor(protected readonly cwd: string) {}
-
-  transact<T>(task: () => T | Promise<T>): Promise<T> {
-    const run = this.queue.then(task, task)
-    this.queue = run.then(
-      () => undefined,
-      () => undefined,
-    )
-    return run
+/** spec 正文。 */
+function renderSpecBody(record: SpecRecord): string {
+  const lines = [
+    `# Spec ${record.taskId}`,
+    '',
+    `**设计说明**：${record.summary}`,
+    '',
+    `**状态**：${record.status}`,
+    '',
+  ]
+  if (record.reviewer) {
+    lines.push(`**审批**：${record.reviewer} ${record.status === 'approved' ? '已批准' : '已驳回'}`, '')
+    if (record.reviewNote) lines.push(`**审批记录**：${record.reviewNote}`, '')
   }
-
-  protected writeAtomic(file: string, text: string): void {
-    mkdirSync(dirname(file), { recursive: true })
-    const tmp = `${file}.tmp`
-    writeFileSync(tmp, text, 'utf8')
-    renameSync(tmp, file)
-  }
+  return lines.join('\n')
 }
 
 /** 任务卡落盘器。 */
@@ -95,11 +62,11 @@ export class TaskStore extends SerializedStore {
   read(taskId: string): TaskRecord | undefined {
     const file = this.filePath(taskId)
     if (!existsSync(file)) return undefined
-    return parseFrontmatter(readFileSync(file, 'utf8')) as TaskRecord
+    return parseFrontmatter<TaskRecord>(readFileSync(file, 'utf8'))
   }
 
   write(record: TaskRecord): void {
-    this.writeAtomic(this.filePath(record.taskId), serialize(record, renderTaskBody(record)))
+    this.writeAtomic(this.filePath(record.taskId), serializeFrontmatter(record, renderTaskBody(record)))
   }
 
   exists(taskId: string): boolean {
@@ -115,6 +82,27 @@ export class TaskStore extends SerializedStore {
 export class ReportStore extends SerializedStore {
   write(record: ReportRecord): void {
     const file = join(this.cwd, REPORTS_DIR, record.taskId, `${record.reportId}.md`)
-    this.writeAtomic(file, serialize(record, renderReportBody(record)))
+    this.writeAtomic(file, serializeFrontmatter(record, renderReportBody(record)))
+  }
+}
+
+/** spec 落盘器（tasks/<taskId>/spec.md）。 */
+export class SpecStore extends SerializedStore {
+  read(taskId: string): SpecRecord | undefined {
+    const file = this.filePath(taskId)
+    if (!existsSync(file)) return undefined
+    return parseFrontmatter<SpecRecord>(readFileSync(file, 'utf8'))
+  }
+
+  write(record: SpecRecord): void {
+    this.writeAtomic(this.filePath(record.taskId), serializeFrontmatter(record, renderSpecBody(record)))
+  }
+
+  exists(taskId: string): boolean {
+    return existsSync(this.filePath(taskId))
+  }
+
+  private filePath(taskId: string): string {
+    return join(this.cwd, TASKS_DIR, taskId, 'spec.md')
   }
 }

@@ -3,11 +3,11 @@
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import type { SubagentHandle } from '../adapter/subagent.js'
-import { TaskStore } from '../tasks/store.js'
-import type { TaskRecord } from '../tasks/types.js'
-import { generateId, SpecStore } from './store.js'
+import { generateId, requireString } from '../shared/index.js'
+import { SpecStore, TaskStore } from '../tasks/store.js'
+import type { SpecEvent, SpecRecord, TaskRecord } from '../tasks/types.js'
 import type {
-  ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, SpawnExecutorArgs, SpecEvent, SpecRecord, SubmitSpecArgs,
+  ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, SpawnExecutorArgs, SubmitSpecArgs,
 } from './types.js'
 
 /** 执行者槽位上限（§4.5 执行者 ×3）。 */
@@ -29,10 +29,6 @@ export interface ExecutorContext {
 
 type SubagentAdapter = Pick<Adapters, 'subagent' | 'agents'>
 
-function requireString(value: unknown, field: string): string {
-  if (typeof value !== 'string' || value.trim() === '') throw new Error(`${field} 必须是 non-empty 字符串`)
-  return value.trim()
-}
 
 /** 解析 spawn 执行者的 parent（rd 的 live agent）。 */
 async function resolveRdParent(adapters: SubagentAdapter, ctx: ExecutorContext): Promise<AgentRef | undefined> {

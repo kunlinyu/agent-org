@@ -1,6 +1,7 @@
 // tasks/service：任务卡 + 汇报的业务逻辑（校验 + 权限 + 状态机）。
 // 不直接依赖 DSH 运行时；通过 TaskContext 注入调用者身份，便于单测 mock。
-import { generateId, ReportStore, TaskStore } from './store.js'
+import { generateId, optionalString, optionalStringArray, requireString } from '../shared/index.js'
+import { ReportStore, TaskStore } from './store.js'
 import type {
   AssignTaskArgs, ReportArgs, ReportRecord, ServiceResult, TaskEvent, TaskRecord, TaskType, UpdateTaskArgs,
 } from './types.js'
@@ -14,23 +15,6 @@ export interface TaskContext {
   readonly callerIsRoot: boolean
   readonly callerSlot: string
   now(): string
-}
-
-function requireString(value: unknown, field: string): string {
-  if (typeof value !== 'string' || value.trim() === '') throw new Error(`${field} 必须是 non-empty 字符串`)
-  return value.trim()
-}
-
-function optionalString(value: unknown, field: string): string | undefined {
-  if (value === undefined) return undefined
-  if (typeof value !== 'string') throw new Error(`${field} 必须是字符串`)
-  return value
-}
-
-function optionalStringArray(value: unknown, field: string): string[] | undefined {
-  if (value === undefined) return undefined
-  if (!Array.isArray(value) || value.some((v) => typeof v !== 'string')) throw new Error(`${field} 必须是字符串数组`)
-  return value
 }
 
 /**

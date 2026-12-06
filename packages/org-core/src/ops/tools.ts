@@ -1,16 +1,8 @@
 // ops/tools：把编制/观测/控制/初始化暴露为六个 org_* 工具（手写 ToolDefinition）。
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import type { Adapters } from '../adapter/index.js'
-import type { AgentRef } from '../adapter/types.js'
-import { ROOT_SLOT } from '../roster/index.js'
+import { bindCallerIdentity, renderJson, type ToolExec } from '../shared/index.js'
 import { bootstrap, costReport, pause, proposeRoster, resume, status, type OpsContext } from './service.js'
 import type { ServiceResult, ToolResult } from './types.js'
-
-interface ToolExec {
-  readonly agent?: AgentRef
-  readonly signal?: unknown
-}
 
 interface LocalToolDefinition {
   readonly name: string
@@ -50,25 +42,16 @@ const SLOT_SCHEMA = {
 
 const EMPTY_PARAMS = { type: 'object', additionalProperties: false, properties: {} } as const
 
-function isOrgProject(cwd: string): boolean {
-  try { return existsSync(join(cwd, 'org', 'layout.yml')) } catch { return false }
-}
-
 async function buildContext(adapters: Adapters, exec: ToolExec, requireOrg = true): Promise<OpsContext> {
-  const agent = exec.agent
-  if (!agent) throw new Error('org_* 工具缺少调用者 agent 上下文')
-  const callerId = agent.id
-  const session = adapters.sessions.get(callerId)
-  const callerIsRoot = !session || session.header.origin !== 'subagent'
-  let callerSlot: string
-  if (callerIsRoot) {
-    callerSlot = ROOT_SLOT
-  } else {
-    try { callerSlot = adapters.subagent.namesOf(agent).self } catch { callerSlot = callerId }
+  const id = await bindCallerIdentity(adapters, exec, requireOrg)
+  return {
+    cwd: id.cwd,
+    callerId: id.callerId,
+    callerIsRoot: id.callerIsRoot,
+    callerSlot: id.callerSlot,
+    callerAgent: id.callerAgent,
+    now: () => new Date().toISOString(),
   }
-  const cwd = await adapters.workingDirectory.ensure(agent, exec.signal)
-  if (requireOrg && !isOrgProject(cwd)) throw new Error('当前不在 agent-org 项目目录（缺少 org/layout.yml）')
-  return { cwd, callerId, callerIsRoot, callerSlot, callerAgent: agent, now: () => new Date().toISOString() }
 }
 
 function toToolResult(r: ServiceResult): ToolResult {
@@ -79,10 +62,6 @@ function toToolResult(r: ServiceResult): ToolResult {
     ...(r.preview !== undefined ? { preview: r.preview } : {}),
     ...(r.data !== undefined ? { data: r.data } : {}),
   }
-}
-
-function renderJson(_args: unknown, value: unknown): Array<{ type: 'text'; text: string }> {
-  return [{ type: 'text', text: JSON.stringify(value) }]
 }
 
 function definitionBootstrap(adapters: Adapters): LocalToolDefinition {

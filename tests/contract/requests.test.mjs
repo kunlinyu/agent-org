@@ -5,7 +5,8 @@ import assert from 'node:assert'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { RequestStore, generateRequestId } from '../../packages/org-core/dist/requests/store.js'
+import { RequestStore } from '../../packages/org-core/dist/requests/store.js'
+import { generateId } from '../../packages/org-core/dist/shared/index.js'
 import { requestUser, answerRequest, cancelRequest, toToolResult } from '../../packages/org-core/dist/requests/service.js'
 
 function makeProject() {
@@ -24,8 +25,8 @@ function makeCtx(overrides = {}) {
   }
 }
 
-test('generateRequestId 生成可读有序 id（req-YYYYMMDDTHHmmssSSS）', () => {
-  const id = generateRequestId(new Date('2026-12-05T14:00:00.123Z'))
+test('generateId 生成可读有序 id（req-YYYYMMDDTHHmmssSSS）', () => {
+  const id = generateId('req', new Date('2026-12-05T14:00:00.123Z'))
   assert.match(id, /^req-\d{8}T\d{9}$/, id)
 })
 

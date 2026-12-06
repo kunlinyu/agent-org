@@ -116,3 +116,33 @@ export interface ToolResult {
   reportId?: string
   message: string
 }
+
+// ---- 前置 spec（tasks/<taskId>/spec.md）—— 任务子产物，归任务域。 ----
+
+export type SpecStatus = 'submitted' | 'approved' | 'rejected'
+
+export interface SpecEvent {
+  readonly type: 'submitted' | 'reviewed'
+  readonly at: string
+  readonly by?: string
+  readonly author?: string
+  readonly approve?: boolean
+}
+
+export interface SpecRecord {
+  taskId: string
+  /** 执行者 session id。 */
+  author: string
+  /** 执行者实例名（exec-<timestamp>）。 */
+  authorSlot: string
+  /** 简短设计说明。 */
+  summary: string
+  status: SpecStatus
+  /** 审批者槽位（rd）。 */
+  reviewer?: string
+  /** 审批记录。 */
+  reviewNote?: string
+  createdAt: string
+  reviewedAt?: string
+  events: SpecEvent[]
+}

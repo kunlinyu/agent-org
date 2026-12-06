@@ -1,18 +1,10 @@
 // requests/tools：把请示协议暴露为三个 org_* 工具（手写 ToolDefinition，不依赖 @deepseek-ai/dsh-tools）。
 // 工具回调里从 exec.agent 取调用者，组装 RequestContext 后交给 service。
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import type { Adapters } from '../adapter/index.js'
-import type { AgentRef } from '../adapter/types.js'
-import { ROOT_SLOT, type DescendantEntry } from '../roster/index.js'
+import { bindCallerIdentity, renderJson, type ToolExec } from '../shared/index.js'
+import type { DescendantEntry } from '../roster/index.js'
 import { RequestStore } from './store.js'
 import { answerRequest, cancelRequest, requestUser, toToolResult, type RequestContext } from './service.js'
-
-/** 工具执行上下文的最小形状（运行时为 DSH 的 ToolRunContext）。 */
-interface ToolExec {
-  readonly agent?: AgentRef
-  readonly signal?: unknown
-}
 
 /** 手写工具定义的最小形状（满足 tools.register 的运行时校验）。 */
 interface LocalToolDefinition {
@@ -51,60 +43,22 @@ function getStore(cwd: string): RequestStore {
   return store
 }
 
-/** 判定当前工作目录是否已初始化的 agent-org 项目。 */
-function isOrgProject(cwd: string): boolean {
-  try {
-    return existsSync(join(cwd, 'org', 'layout.yml'))
-  } catch {
-    return false
-  }
-}
-
 /** 从工具执行上下文组装 RequestContext（含调用者身份 + 上级判定）。 */
 async function buildContext(adapters: Adapters, exec: ToolExec): Promise<RequestContext> {
-  const agent = exec.agent
-  if (!agent) {
-    throw new Error('org_* 工具缺少调用者 agent 上下文')
-  }
-  const callerId = agent.id
-  const session = adapters.sessions.get(callerId)
-  const callerIsRoot = !session || session.header.origin !== 'subagent'
-  let callerSlot: string
-  if (callerIsRoot) {
-    callerSlot = ROOT_SLOT
-  } else {
-    try {
-      callerSlot = adapters.subagent.namesOf(agent).self
-    } catch {
-      callerSlot = callerId
-    }
-  }
-  const cwd = await adapters.workingDirectory.ensure(agent, exec.signal)
-  if (!isOrgProject(cwd)) {
-    throw new Error('当前不在 agent-org 项目目录（缺少 org/layout.yml），无法发起请示')
-  }
-
+  const id = await bindCallerIdentity(adapters, exec)
   const isSuperiorOf = async (candidateId: string, originSessionId: string): Promise<boolean> => {
-    const root = adapters.subagent.rootOf(agent)
+    const root = adapters.subagent.rootOf(id.callerAgent)
     const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
     for (const d of descendants) {
       if (d.id === originSessionId) return d.parentId === candidateId
     }
     return false
   }
-
   return {
-    cwd,
-    callerId,
-    callerIsRoot,
-    callerSlot,
+    ...id,
     isSuperiorOf,
     now: () => new Date().toISOString(),
   }
-}
-
-function renderJson(_args: unknown, value: unknown): Array<{ type: 'text'; text: string }> {
-  return [{ type: 'text', text: JSON.stringify(value) }]
 }
 
 function definitionRequestUser(adapters: Adapters): LocalToolDefinition {

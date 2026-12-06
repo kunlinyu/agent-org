@@ -1,12 +1,8 @@
-// executors 模块汇总：执行者生命周期 + 前置 spec。
-export { SpecStore, generateId } from './store.js'
+// executors 模块汇总：执行者生命周期（spec 数据层已归 tasks）。
 export { spawnExecutor, releaseExecutor, submitSpec, reviewSpec, MAX_EXECUTORS } from './service.js'
 export type { ExecutorContext } from './service.js'
 export { registerExecutorTools } from './tools.js'
 export type {
-  SpecStatus,
-  SpecEvent,
-  SpecRecord,
   SpawnExecutorArgs,
   ReleaseExecutorArgs,
   SubmitSpecArgs,

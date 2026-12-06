@@ -1,5 +1,5 @@
-// tasks 模块汇总：任务卡 + 汇报（assign/update/report + 落盘 + 权限）。
-export { TaskStore, ReportStore, TASKS_DIR, REPORTS_DIR, generateId } from './store.js'
+// tasks 模块汇总：任务卡 + 汇报 + spec（assign/update/report + 落盘 + 权限）。
+export { TaskStore, ReportStore, SpecStore, TASKS_DIR, REPORTS_DIR } from './store.js'
 export { assignTask, updateTask, reportParent } from './service.js'
 export type { TaskContext } from './service.js'
 export { registerTaskTools } from './tools.js'
@@ -12,6 +12,9 @@ export type {
   UpdateTaskArgs,
   ReportArgs,
   ReportRecord,
+  SpecStatus,
+  SpecEvent,
+  SpecRecord,
   ServiceResult,
   ToolResult,
 } from './types.js'

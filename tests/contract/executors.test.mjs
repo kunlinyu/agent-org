@@ -4,8 +4,7 @@ import assert from 'node:assert'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { TaskStore } from '../../packages/org-core/dist/tasks/store.js'
-import { SpecStore } from '../../packages/org-core/dist/executors/store.js'
+import { SpecStore, TaskStore } from '../../packages/org-core/dist/tasks/store.js'
 import {
   spawnExecutor, releaseExecutor, submitSpec, reviewSpec, resetExecutorHandles,
 } from '../../packages/org-core/dist/executors/service.js'

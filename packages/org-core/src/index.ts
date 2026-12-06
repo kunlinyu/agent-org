@@ -10,21 +10,11 @@ import { registerRequestTools } from './requests/index.js'
 import { registerTaskTools } from './tasks/index.js'
 import { registerExecutorTools } from './executors/index.js'
 import { registerOpsTools } from './ops/index.js'
+import { isOrgProject } from './shared/index.js'
 import type { AgentRef } from './adapter/types.js'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 
 /** 声明 org-core 依赖的 Host Service（Cordis 依赖注入）。 */
 export const inject = ['subagents', 'timer', 'storageDomain', 'tools', 'sessions', 'workingDirectory', 'agents']
-
-/** 判断某会话工作目录是否是已初始化的 agent-org 项目（有 org/layout.yml）。 */
-function isOrgProject(cwd: string): boolean {
-  try {
-    return existsSync(join(cwd, 'org', 'layout.yml'))
-  } catch {
-    return false
-  }
-}
 
 export function apply(ctx: unknown, _config: unknown): void {
   const adapters: Adapters = bindAdapters(ctx)

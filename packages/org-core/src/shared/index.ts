@@ -1,0 +1,7 @@
+// shared 模块汇总：各领域模块复用的落盘/校验/身份解析基础设施。
+export { serializeFrontmatter, parseFrontmatter } from './frontmatter.js'
+export { generateId } from './id.js'
+export { requireString, optionalString, optionalStringArray } from './validate.js'
+export { SerializedStore } from './store.js'
+export { renderJson, type ToolExec } from './tool.js'
+export { isOrgProject, bindCallerIdentity, type CallerIdentity } from './context.js'

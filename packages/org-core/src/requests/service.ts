@@ -1,7 +1,8 @@
 // requests/service：请示协议的业务逻辑（校验 + 幂等 + 权限 + 状态机）。
 // 不直接依赖 DSH 运行时；通过 RequestContext 注入调用者身份与上级判定，便于单测 mock。
+import { generateId, requireString } from '../shared/index.js'
 import type { AnswerArgs, CancelArgs, RequestEvent, RequestRecord, RequestUserArgs, ServiceResult, ToolResult } from './types.js'
-import { generateRequestId, RequestStore } from './store.js'
+import { RequestStore } from './store.js'
 
 /** 工具调用上下文（由 tools.ts 从 DSH 运行时组装）。 */
 export interface RequestContext {
@@ -17,14 +18,6 @@ export interface RequestContext {
   isSuperiorOf(callerId: string, originSessionId: string): boolean | Promise<boolean>
   /** 当前时间（ISO 字符串，事件时间戳）。 */
   now(): string
-}
-
-/** 非空字符串校验。 */
-function requireString(value: unknown, field: string): string {
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error(`${field} 必须是 non-empty 字符串`)
-  }
-  return value.trim()
 }
 
 /**
@@ -53,7 +46,7 @@ export async function requestUser(
   const blocking = blockingRaw || !reversible
 
   return store.transact<ServiceResult>(() => {
-    const requestId = generateRequestId(new Date(ctx.now()))
+    const requestId = generateId('req', new Date(ctx.now()))
     const createdAt = ctx.now()
     const requestEvent: RequestEvent = {
       type: 'request',
