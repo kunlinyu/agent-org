@@ -1,5 +1,6 @@
 // projections/types：投影领域的类型（orgRequests 收件箱 / orgBusiness 业务态 / orgCost 成本）。
 // 三个投影全部从项目 git 单据文件派生，不建第二份存储，可重复计算、幂等。
+// 每个投影都携带 skipped：无法解析（frontmatter 非法）的单据文件相对路径，供上层告警，不静默丢失。
 import type { RequestStatus } from '../requests/types.js'
 import type { SpecStatus, TaskStatus, TaskType } from '../tasks/types.js'
 
@@ -20,7 +21,7 @@ export interface InboxRow {
   pending: boolean
   /** 是否需要老板优先裁决：pending 且（blocking ‖ 不可逆 ‖ 花钱）。 */
   waiting: boolean
-  /** 是否未读（read === false）。 */
+  /** 是否未读（pending 且 read === false；终态不存在「未读」概念）。 */
   unread: boolean
   /** 距 createdAt 的等待毫秒数（now − createdAt，负值钳为 0）。 */
   waitMs: number
@@ -39,6 +40,8 @@ export interface InboxProjection {
   unread: number
   /** pending 中最久等待毫秒数。 */
   oldestWaitMs?: number
+  /** 无法解析的请示单文件相对路径。 */
+  skipped: string[]
 }
 
 /** 单任务全貌（任务卡 + spec 状态 + 汇报数）。 */
@@ -68,6 +71,8 @@ export interface BusinessProjection {
   taskCount: number
   /** 各状态数量（键为 TaskStatus）。 */
   statusCounts: Record<string, number>
+  /** 无法解析的任务卡 / spec 文件相对路径。 */
+  skipped: string[]
 }
 
 /** 成本投影（orgCost）：Step 9 只做「估算」层（求和任务工时），计量/余额留 Step 11。 */
@@ -78,6 +83,8 @@ export interface CostProjection {
   estimatedTaskCount: number
   /** 标注非账单。 */
   note: string
+  /** 无法解析的任务卡文件相对路径。 */
+  skipped: string[]
 }
 
 /** 三个投影汇总。 */

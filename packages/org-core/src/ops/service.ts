@@ -1,11 +1,8 @@
 // ops/service：编制（propose/apply）+ 观测（status/cost）+ 控制（pause/resume）+ 初始化（bootstrap）。
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { parse } from 'yaml'
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { ensureRoster, validateLayout, type DescendantEntry, type Layout, type Slot } from '../roster/index.js'
-import type { TaskRecord } from '../tasks/types.js'
+import { scanTaskRecords } from '../projections/scan.js'
 import { bootstrapProject, isBootstrapped, readLayout, readProposal, writeLayout, writeProposal } from './store.js'
 import type {
   BootstrapArgs,
@@ -43,30 +40,6 @@ function renderProposal(add: readonly Slot[], remove: readonly string[], reason?
   if (reason) lines.push(`原因：${reason}`)
   lines.push('（确认后再次调用 org_propose_roster 并 apply=true 执行）')
   return lines.join('\n')
-}
-
-/** 扫描 tasks 目录统计各状态数量。 */
-function scanTasks(cwd: string): Record<string, number> {
-  const stats: Record<string, number> = {}
-  const dir = join(cwd, 'tasks')
-  try {
-    for (const name of readdirSync(dir)) {
-      if (!name.endsWith('.md')) continue
-      try {
-        const text = readFileSync(join(dir, name), 'utf8')
-        const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
-        if (!m) continue
-        const raw = parse(m[1]) as Partial<TaskRecord>
-        const s = raw.status ?? 'unknown'
-        stats[s] = (stats[s] ?? 0) + 1
-      } catch {
-        // 跳过无法解析的任务卡。
-      }
-    }
-  } catch {
-    // tasks 目录不存在。
-  }
-  return stats
 }
 
 /** org_bootstrap：仅 root + 未初始化。 */
@@ -149,11 +122,17 @@ export async function status(ctx: OpsContext, adapters: SubagentAdapter): Promis
   const root = adapters.subagent.rootOf(ctx.callerAgent)
   const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
   const tree = descendants.map((d) => ({ path: d.path, id: d.id, depth: d.depth }))
+  const { records } = scanTaskRecords(ctx.cwd)
+  const statusCounts: Record<string, number> = {}
+  for (const r of records) {
+    const s = typeof r.status === 'string' ? r.status : 'unknown'
+    statusCounts[s] = (statusCounts[s] ?? 0) + 1
+  }
   return {
     ok: true,
     data: {
       tree,
-      taskStats: scanTasks(ctx.cwd),
+      taskStats: statusCounts,
     },
   }
 }

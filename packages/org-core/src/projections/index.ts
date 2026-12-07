@@ -1,8 +1,8 @@
 // projections 模块汇总：orgRequests（收件箱）/ orgBusiness（业务态）/ orgCost（成本）。
-// 三个投影全部从项目 git 单据文件派生，不建第二份存储；纯函数、可重复计算、幂等。
-// 实时触发（session/flush）与 client 面板消费留 Step 12，本步只交付纯派生函数 + 契约测试。
+// 全部从项目 git 单据文件派生，不建第二份存储；scan 层（IO）+ 纯派生层（可单测），可重复计算、幂等。
+// 实时触发（session/flush）与 client 面板消费留 Step 12。
 import { computeRequests } from './requests.js'
-import { computeBusiness, scanTaskRecords } from './business.js'
+import { computeBusiness } from './business.js'
 import { computeCost } from './cost.js'
 import type { Projections } from './types.js'
 
@@ -15,9 +15,10 @@ export function computeProjections(cwd: string, now: Date | string = new Date())
   }
 }
 
-export { computeRequests } from './requests.js'
-export { computeBusiness, scanTaskRecords } from './business.js'
-export { computeCost } from './cost.js'
+export { computeRequests, buildRequests, buildInboxRow, isWaiting } from './requests.js'
+export { computeBusiness, buildTaskProjection } from './business.js'
+export { computeCost, buildCost } from './cost.js'
+export { scanRequestRecords, scanTaskRecords, scanSpec, scanReportCount, type ScanResult } from './scan.js'
 export type {
   InboxRow,
   InboxProjection,

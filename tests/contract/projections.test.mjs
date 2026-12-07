@@ -2,7 +2,7 @@
 // 用真实 store 落临时目录造单据 → computeProjections 派生 → 改真相源后重算一致。
 import { test } from 'node:test'
 import assert from 'node:assert'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { RequestStore } from '../../packages/org-core/dist/requests/store.js'
@@ -12,6 +12,8 @@ import {
   computeRequests,
   computeBusiness,
   computeCost,
+  isWaiting,
+  buildCost,
 } from '../../packages/org-core/dist/projections/index.js'
 
 const NOW = '2026-12-07T00:05:00.000Z'
@@ -237,4 +239,58 @@ test('computeProjections 汇总三个投影', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('canceled 请示单（read=false）不再显示未读（unread 只对 pending）', () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    writeRequest(store, { requestId: 'req-c', status: 'canceled', read: false })
+    const inbox = computeRequests(dir, NOW)
+    assert.strictEqual(inbox.total, 1)
+    assert.strictEqual(inbox.pending, 0)
+    assert.strictEqual(inbox.unread, 0)
+    assert.strictEqual(inbox.rows[0].unread, false, '终态单据不存在「未读」概念')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('无法解析的单据进 skipped，且不影响其余投影', () => {
+  const dir = makeProject()
+  try {
+    const requestStore = new RequestStore(dir)
+    writeRequest(requestStore, { requestId: 'req-ok' })
+    writeFileSync(join(dir, 'org/requests/req-bad.md'), '---\nfoo: [unclosed\n---\n\n正文')
+    const taskStore = new TaskStore(dir)
+    writeTask(taskStore, { taskId: 'task-ok' })
+    writeFileSync(join(dir, 'tasks/task-bad.md'), '这不是 YAML frontmatter 文件\n')
+
+    const p = computeProjections(dir, NOW)
+    assert.strictEqual(p.requests.pending, 1, '合法请示仍被派生')
+    assert.deepStrictEqual(p.requests.skipped, ['org/requests/req-bad.md'])
+    assert.strictEqual(p.business.taskCount, 1, '合法任务卡仍被派生')
+    assert.deepStrictEqual(p.business.skipped, ['tasks/task-bad.md'])
+    assert.deepStrictEqual(p.cost.skipped, ['tasks/task-bad.md'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('isWaiting 纯函数：blocking/不可逆/普通', () => {
+  assert.strictEqual(isWaiting({ blocking: true, reversible: true }), true)
+  assert.strictEqual(isWaiting({ blocking: false, reversible: false }), true)
+  assert.strictEqual(isWaiting({ blocking: false, reversible: true }), false)
+})
+
+test('buildCost 纯函数：跳过非数字工时', () => {
+  const cost = buildCost([
+    { taskId: 't1', estimateMinutes: 30 },
+    { taskId: 't2', estimateMinutes: 60 },
+    { taskId: 't3', estimateMinutes: '90' },
+    { taskId: 't4' },
+  ])
+  assert.strictEqual(cost.estimatedMinutes, 90)
+  assert.strictEqual(cost.estimatedTaskCount, 2)
+  assert.deepStrictEqual(cost.skipped, [])
 })
