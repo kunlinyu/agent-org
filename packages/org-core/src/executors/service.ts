@@ -230,6 +230,11 @@ export async function reviewSpec(
   })
 }
 
+/** 判断 sessionId 是否为活跃执行者（spawn 时登记；进程内有效，重启丢失）。 */
+export function isExecutor(sessionId: string): boolean {
+  return executorHandles.has(sessionId)
+}
+
 /** 测试辅助：清空执行者句柄缓存。 */
 export function resetExecutorHandles(): void {
   executorHandles.clear()

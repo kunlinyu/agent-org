@@ -10,6 +10,7 @@ import { registerRequestTools } from './requests/index.js'
 import { registerTaskTools } from './tasks/index.js'
 import { registerExecutorTools } from './executors/index.js'
 import { registerOpsTools } from './ops/index.js'
+import { bindGates } from './gates/index.js'
 import { isOrgProject } from './shared/index.js'
 import type { AgentRef } from './adapter/types.js'
 
@@ -26,6 +27,8 @@ export function apply(ctx: unknown, _config: unknown): void {
   registerExecutorTools(adapters)
   // Step 8：注册编制/观测/控制/初始化工具。
   registerOpsTools(adapters)
+  // Step 10：注册门禁（spec 门禁 + 命令/合入纪律门禁 + test-passed 检测）。
+  bindGates(adapters)
   const host = ctx as { on?: unknown }
 
   const trigger = async (root: AgentRef, cwd: string): Promise<void> => {

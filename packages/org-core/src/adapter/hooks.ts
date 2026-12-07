@@ -9,6 +9,7 @@ export interface HooksAdapter {
   onPostExecute(
     listener: (exec: unknown, result: unknown, next: () => Promise<unknown>) => Promise<unknown>,
   ): () => void
+  onToolResult(listener: (exec: unknown, result: unknown) => void): () => void
   onFsWriteIntent(listener: (target: unknown, actor: unknown, next: () => unknown) => unknown): () => void
   onFsEditIntent(listener: (target: unknown, actor: unknown, next: () => unknown) => unknown): () => void
   onAgentCreated(listener: (payload: unknown) => void | Promise<void>): () => void
@@ -24,6 +25,7 @@ export function bindHooks(ctx: unknown): HooksAdapter {
   return {
     onPreExecute: (listener) => on('tools/pre-execute', listener),
     onPostExecute: (listener) => on('tools/post-execute', listener),
+    onToolResult: (listener) => on('tools/result', listener),
     onFsWriteIntent: (listener) => on('fs/write-intent', listener),
     onFsEditIntent: (listener) => on('fs/edit-intent', listener),
     onAgentCreated: (listener) => on('agent/created', listener),
