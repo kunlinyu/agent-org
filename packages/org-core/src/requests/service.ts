@@ -52,6 +52,10 @@ export async function requestUser(
   if (typeof blockingRaw !== 'boolean') throw new Error('blocking 必须是布尔值')
   // 不可逆必须 blocking（§5.1 校验）。
   const blocking = blockingRaw || !reversible
+  const cost = args?.cost
+  if (cost !== undefined && (typeof cost !== 'number' || !Number.isFinite(cost) || cost < 0)) {
+    throw new Error('cost 必须是非负数字')
+  }
 
   return store.transact<ServiceResult>(() => {
     const requestId = generateId('req', new Date(ctx.now()))
@@ -71,6 +75,7 @@ export async function requestUser(
       ...(recommendation !== undefined ? { recommendation } : {}),
       reversible,
       blocking,
+      ...(cost !== undefined ? { cost } : {}),
       createdAt,
       status: 'pending',
       read: false,

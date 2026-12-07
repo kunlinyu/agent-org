@@ -34,6 +34,8 @@ export interface RequestRecord {
   recommendation?: string
   reversible: boolean
   blocking: boolean
+  /** 预计花费金额（正数 = 花钱）；参与 waiting 谓词（§6.2）。 */
+  cost?: number
   createdAt: string
   status: RequestStatus
   /** 老板是否已读（§6.2 unread = read === false）。 */
@@ -53,6 +55,8 @@ export interface RequestUserArgs {
   reversible?: boolean
   /** 是否阻塞；默认 false（仅作投影标记，不真正阻塞 agent）。 */
   blocking?: boolean
+  /** 预计花费金额（非负数字，正数表示花钱）；参与 waiting 谓词。 */
+  cost?: number
 }
 
 /** org_answer 入参。 */

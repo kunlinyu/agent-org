@@ -179,12 +179,14 @@ test('status 只读返回树 + 任务统计，不写文件', async () => {
   }
 })
 
-test('cost_report 仅 hr/root，返回占位', () => {
+test('cost_report 仅 hr/root，返回估算值并标注非账单', () => {
   const dir = makeProject()
   try {
     const r = costReport(makeCtx({ cwd: dir }), {})
     assert.strictEqual(r.ok, true)
-    assert.strictEqual(r.data.implemented, false)
+    assert.strictEqual(r.data.implemented, true)
+    assert.strictEqual(r.data.estimatedMinutes, 0)
+    assert.match(r.data.note, /非账单/)
     const denied = costReport(makeCtx({ cwd: dir, callerIsRoot: false, callerSlot: 'rd' }), {})
     assert.strictEqual(denied.ok, false)
     assert.match(denied.error, /仅限 HR 或 root/)

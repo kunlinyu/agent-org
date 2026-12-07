@@ -9,7 +9,7 @@ import type { InboxProjection, InboxRow } from './types.js'
  * pending 且（blocking ‖ 不可逆 ‖ 花钱）；「花钱」当前无字段支撑，默认 false。
  */
 export function isWaiting(record: RequestRecord): boolean {
-  const spendsMoney = false
+  const spendsMoney = typeof record.cost === 'number' && record.cost > 0
   return record.blocking || !record.reversible || spendsMoney
 }
 
@@ -28,6 +28,7 @@ export function buildInboxRow(record: RequestRecord, nowMs: number): InboxRow {
     ...(record.recommendation !== undefined ? { recommendation: record.recommendation } : {}),
     blocking: record.blocking,
     reversible: record.reversible,
+    ...(record.cost !== undefined ? { cost: record.cost } : {}),
     read: record.read,
     createdAt: record.createdAt,
     pending,

@@ -11,6 +11,7 @@ import { registerTaskTools } from './tasks/index.js'
 import { registerExecutorTools } from './executors/index.js'
 import { registerOpsTools } from './ops/index.js'
 import { bindGates } from './gates/index.js'
+import { startClock, markSyncedLayout, readLayoutText } from './clock/index.js'
 import { isOrgProject } from './shared/index.js'
 import type { AgentRef } from './adapter/types.js'
 
@@ -46,6 +47,9 @@ export function apply(ctx: unknown, _config: unknown): void {
       if (result.spawned.length > 0) {
         console.log(`[org-core] ensureRoster 建树（来源=${loaded.source}）:`, result.spawned.join(', '))
       }
+      // Step 11：同步编制快照 + 启动停滞/静默/漂移检测（timer + session/event）。
+      markSyncedLayout(readLayoutText(cwd))
+      startClock(adapters, root, cwd)
     } catch (err) {
       console.error('[org-core] ensureRoster 失败:', err)
     }

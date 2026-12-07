@@ -15,6 +15,8 @@ export interface InboxRow {
   recommendation?: string
   blocking: boolean
   reversible: boolean
+  /** 预计花费金额（正数 = 花钱）。 */
+  cost?: number
   read: boolean
   createdAt: string
   /** 是否未终结（status === 'pending'）。 */

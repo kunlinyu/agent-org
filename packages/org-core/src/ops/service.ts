@@ -3,6 +3,8 @@ import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { ensureRoster, validateLayout, type DescendantEntry, type Layout, type Slot } from '../roster/index.js'
 import { scanTaskRecords } from '../projections/scan.js'
+import { markSyncedLayout, readLayoutText } from '../clock/index.js'
+import { computeCostReport } from '../cost/index.js'
 import { bootstrapProject, isBootstrapped, readLayout, readProposal, writeLayout, writeProposal } from './store.js'
 import type {
   BootstrapArgs,
@@ -93,6 +95,7 @@ export async function proposeRoster(
     return { ok: false, error: `新编制校验失败: ${errors.join('; ')}` }
   }
   writeLayout(ctx.cwd, newLayout)
+  markSyncedLayout(readLayoutText(ctx.cwd))
 
   const root = adapters.subagent.rootOf(ctx.callerAgent)
   // 增：立即 spawn 缺失槽位（幂等）。
@@ -137,12 +140,12 @@ export async function status(ctx: OpsContext, adapters: SubagentAdapter): Promis
   }
 }
 
-/** org_cost_report：占位（成本三层留 Step 11）。 */
+/** org_cost_report：估算层成本（求和任务工时 + 非账单标注）；计量/余额/参考价留 Step 17。 */
 export function costReport(ctx: OpsContext, _args: CostReportArgs): ServiceResult {
   if (!ctx.callerIsRoot && ctx.callerSlot !== 'hr') {
     return { ok: false, error: 'org_cost_report 仅限 HR 或 root' }
   }
-  return { ok: true, data: { implemented: false, note: '成本估算占位，Step 11 实现（计量/估算/余额三层）' } }
+  return { ok: true, data: computeCostReport(ctx.cwd) }
 }
 
 /** 向全树常驻 agent 投递一条 steer 消息，返回送达数量。 */

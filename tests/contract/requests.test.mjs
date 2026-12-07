@@ -227,3 +227,18 @@ test('toToolResult：真实失败抛错，正常结果不抛', () => {
     message: '请示已创建，等待老板裁决',
   })
 })
+
+test('requestUser 写入 cost 字段，负数被拒', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const ctx = makeCtx({ cwd: dir })
+    const r = await requestUser(ctx, store, { summary: '买服务器', cost: 100 })
+    assert.strictEqual(r.ok, true)
+    assert.strictEqual(store.read(r.requestId).cost, 100)
+
+    await assert.rejects(requestUser(makeCtx({ cwd: dir }), store, { summary: 'x', cost: -1 }), /cost/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

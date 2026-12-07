@@ -294,3 +294,17 @@ test('buildCost 纯函数：跳过非数字工时', () => {
   assert.strictEqual(cost.estimatedTaskCount, 2)
   assert.deepStrictEqual(cost.skipped, [])
 })
+
+test('waiting 谓词：花钱（cost>0）→ waiting=true', () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    writeRequest(store, { requestId: 'req-cost', cost: 100 })
+    const inbox = computeRequests(dir, NOW)
+    assert.strictEqual(inbox.waiting, 1)
+    assert.strictEqual(inbox.rows[0].waiting, true)
+    assert.strictEqual(inbox.rows[0].cost, 100)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
