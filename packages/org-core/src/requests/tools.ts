@@ -3,14 +3,18 @@
 import type { Adapters } from '../adapter/index.js'
 import {
   bindCallerContext,
+  commitWorktree,
   makeStoreCache,
   renderJson,
+  rootOfCaller,
+  sendNotification,
   type LocalToolDefinition,
   type ToolExec,
 } from '../shared/index.js'
 import type { DescendantEntry } from '../roster/index.js'
 import { RequestStore } from './store.js'
 import { answerRequest, cancelRequest, requestUser, toToolResult, type RequestContext } from './service.js'
+import type { AnswerArgs, CancelArgs, RequestUserArgs } from './types.js'
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -68,6 +72,12 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
     async execute(args, exec) {
       const ctx = await buildContext(adapters, exec)
       const result = await requestUser(ctx, getStore(ctx.cwd), args as never)
+      if (result.ok) {
+        commitWorktree(ctx.cwd, `org: 请示 ${result.requestId}`)
+        const a = args as RequestUserArgs
+        await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'root' },
+          `收到新请示「${a.summary}」（${result.requestId}），请在收件箱裁决`)
+      }
       return toToolResult(result)
     },
   }
@@ -95,6 +105,15 @@ function definitionAnswer(adapters: Adapters): LocalToolDefinition {
     async execute(args, exec) {
       const ctx = await buildContext(adapters, exec)
       const result = await answerRequest(ctx, getStore(ctx.cwd), args as never)
+      if (result.ok) {
+        commitWorktree(ctx.cwd, `org: 答复 ${result.requestId}`)
+        const rec = getStore(ctx.cwd).read(result.requestId!)
+        if (rec) {
+          const a = args as AnswerArgs
+          await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'session', id: rec.originSessionId },
+            `你的请示「${rec.summary}」（${rec.requestId}）已被答复：${a.answer}`)
+        }
+      }
       return toToolResult(result)
     },
   }
@@ -122,6 +141,14 @@ function definitionCancel(adapters: Adapters): LocalToolDefinition {
     async execute(args, exec) {
       const ctx = await buildContext(adapters, exec)
       const result = await cancelRequest(ctx, getStore(ctx.cwd), args as never)
+      if (result.ok) {
+        commitWorktree(ctx.cwd, `org: 取消 ${result.requestId}`)
+        const rec = getStore(ctx.cwd).read(result.requestId!)
+        if (rec) {
+          await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'session', id: rec.originSessionId },
+            `你的请示「${rec.summary}」（${rec.requestId}）已被取消`)
+        }
+      }
       return toToolResult(result)
     },
   }

@@ -2,15 +2,18 @@
 import type { Adapters } from '../adapter/index.js'
 import {
   bindCallerContext,
+  commitWorktree,
   makeStoreCache,
   renderJson,
   requireOk,
+  rootOfCaller,
+  sendNotification,
   type LocalToolDefinition,
   type ToolExec,
 } from '../shared/index.js'
 import { RequirementStore } from './store.js'
 import { createRequirement, reviewRequirement, type RequirementContext } from './service.js'
-import type { ServiceResult, ToolResult } from './types.js'
+import type { ReviewRequirementArgs, ServiceResult, ToolResult } from './types.js'
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -55,6 +58,11 @@ function definitionCreateRequirement(adapters: Adapters): LocalToolDefinition {
     async execute(args, exec) {
       const ctx = await buildContext(adapters, exec)
       const r = await createRequirement(ctx, requirementStoreFor(ctx.cwd), args as never)
+      if (r.ok) {
+        commitWorktree(ctx.cwd, `org: 需求 ${r.reqId}`)
+        await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'root' },
+          `新需求「${r.reqId}」已创建，待你放行`)
+      }
       return toToolResult(r)
     },
   }
@@ -79,6 +87,14 @@ function definitionReviewRequirement(adapters: Adapters): LocalToolDefinition {
     async execute(args, exec) {
       const ctx = await buildContext(adapters, exec)
       const r = await reviewRequirement(ctx, requirementStoreFor(ctx.cwd), args as never)
+      if (r.ok) {
+        commitWorktree(ctx.cwd, `org: 需求评审 ${r.reqId}`)
+        const rec = requirementStoreFor(ctx.cwd).read(r.reqId!)
+        if (rec) {
+          await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'slot', slot: rec.creator },
+            `需求「${rec.reqId}」已被${(args as ReviewRequirementArgs).approve ? '放行' : '驳回'}`)
+        }
+      }
       return toToolResult(r)
     },
   }

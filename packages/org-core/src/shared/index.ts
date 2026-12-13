@@ -5,3 +5,4 @@ export { requireString, optionalString, optionalStringArray } from './validate.j
 export { SerializedStore } from './store.js'
 export { renderJson, makeStoreCache, requireOk, type ToolExec, type LocalToolDefinition } from './tool.js'
 export { isOrgProject, bindCallerIdentity, bindCallerContext, type CallerIdentity } from './context.js'
+export { commitWorktree, sendNotification, rootOfCaller, type NotifyTarget } from './effects.js'

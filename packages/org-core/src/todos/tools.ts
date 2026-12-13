@@ -2,6 +2,7 @@
 import type { Adapters } from '../adapter/index.js'
 import {
   bindCallerContext,
+  commitWorktree,
   makeStoreCache,
   renderJson,
   requireOk,
@@ -10,7 +11,7 @@ import {
 } from '../shared/index.js'
 import { TodoStore } from './store.js'
 import { manageTodo, type TodoContext } from './service.js'
-import type { ServiceResult, ToolResult } from './types.js'
+import type { ServiceResult, TodoArgs, ToolResult } from './types.js'
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -61,6 +62,9 @@ function definitionTodo(adapters: Adapters): LocalToolDefinition {
     async execute(args, exec) {
       const ctx = await buildContext(adapters, exec)
       const r = await manageTodo(ctx, todoStoreFor(ctx.cwd), args as never)
+      if (r.ok && (args as TodoArgs).action !== 'list') {
+        commitWorktree(ctx.cwd, `org: 待办 ${r.slot}`)
+      }
       return toToolResult(r)
     },
   }

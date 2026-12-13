@@ -3,6 +3,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { generateId, optionalString, optionalStringArray, requireString } from '../shared/index.js'
+import type { AgentRef } from '../adapter/types.js'
 import { REQUIREMENTS_DIR } from '../requirements/store.js'
 import { ReportStore, TaskStore } from './store.js'
 import type {
@@ -24,6 +25,8 @@ export interface TaskContext {
   readonly callerId: string
   readonly callerIsRoot: boolean
   readonly callerSlot: string
+  /** 调用者 live agent（通知 sendMessage 的 sender）。 */
+  readonly callerAgent: AgentRef
   now(): string
 }
 

@@ -2,15 +2,18 @@
 import type { Adapters } from '../adapter/index.js'
 import {
   bindCallerContext,
+  commitWorktree,
   makeStoreCache,
   renderJson,
   requireOk,
+  rootOfCaller,
+  sendNotification,
   type LocalToolDefinition,
   type ToolExec,
 } from '../shared/index.js'
 import { ReportStore, TaskStore } from './store.js'
 import { assignTask, reportParent, updateTask, type TaskContext } from './service.js'
-import type { ServiceResult, ToolResult } from './types.js'
+import type { AssignTaskArgs, ReportArgs, ServiceResult, ToolResult } from './types.js'
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -72,6 +75,14 @@ function definitionAssignTask(adapters: Adapters): LocalToolDefinition {
     async execute(args, exec) {
       const ctx = await buildContext(adapters, exec)
       const r = await assignTask(ctx, taskStoreFor(ctx.cwd), args as never)
+      if (r.ok) {
+        commitWorktree(ctx.cwd, `org: 任务 ${r.taskId}`)
+        const a = args as AssignTaskArgs
+        if (a.assignee !== undefined) {
+          await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'session', id: a.assignee },
+            `你被指派了任务「${a.taskId}」，请查看任务卡并认领`)
+        }
+      }
       return toToolResult(r)
     },
   }
@@ -100,6 +111,7 @@ function definitionUpdateTask(adapters: Adapters): LocalToolDefinition {
     async execute(args, exec) {
       const ctx = await buildContext(adapters, exec)
       const r = await updateTask(ctx, taskStoreFor(ctx.cwd), args as never)
+      if (r.ok) commitWorktree(ctx.cwd, `org: 更新任务 ${r.taskId}`)
       return toToolResult(r)
     },
   }
@@ -128,6 +140,14 @@ function definitionReportParent(adapters: Adapters): LocalToolDefinition {
     async execute(args, exec) {
       const ctx = await buildContext(adapters, exec)
       const r = await reportParent(ctx, taskStoreFor(ctx.cwd), reportStoreFor(ctx.cwd), args as never)
+      if (r.ok) {
+        commitWorktree(ctx.cwd, `org: 汇报 ${r.reportId}`)
+        const task = taskStoreFor(ctx.cwd).read(r.taskId!)
+        if (task) {
+          await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'slot', slot: task.creator },
+            `收到关于任务「${task.taskId}」的汇报：${(args as ReportArgs).conclusion}`)
+        }
+      }
       return toToolResult(r)
     },
   }

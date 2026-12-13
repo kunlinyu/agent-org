@@ -1,6 +1,7 @@
 // requirements/service：需求单的业务逻辑（校验 + 权限 + 状态机）。
 // 不直接依赖 DSH 运行时；通过 RequirementContext 注入调用者身份，便于单测 mock。
 import { optionalString, requireString } from '../shared/index.js'
+import type { AgentRef } from '../adapter/types.js'
 import { RequirementStore } from './store.js'
 import type {
   CreateRequirementArgs,
@@ -16,6 +17,8 @@ export interface RequirementContext {
   readonly callerId: string
   readonly callerIsRoot: boolean
   readonly callerSlot: string
+  /** 调用者 live agent（通知 sendMessage 的 sender）。 */
+  readonly callerAgent: AgentRef
   now(): string
 }
 

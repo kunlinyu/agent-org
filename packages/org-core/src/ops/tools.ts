@@ -1,6 +1,15 @@
 // ops/tools：把编制/观测/控制/初始化暴露为六个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
-import { bindCallerContext, renderJson, requireOk, type LocalToolDefinition, type ToolExec } from '../shared/index.js'
+import {
+  bindCallerContext,
+  commitWorktree,
+  renderJson,
+  requireOk,
+  rootOfCaller,
+  sendNotification,
+  type LocalToolDefinition,
+  type ToolExec,
+} from '../shared/index.js'
 import { bootstrap, costReport, pause, proposeRoster, resume, status, type OpsContext } from './service.js'
 import type { ServiceResult, ToolResult } from './types.js'
 
@@ -54,7 +63,9 @@ function definitionBootstrap(adapters: Adapters): LocalToolDefinition {
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(_args, exec) {
       const ctx = await buildContext(adapters, exec, false)
-      return toToolResult(bootstrap(ctx, {}))
+      const r = bootstrap(ctx, {})
+      if (r.ok) commitWorktree(ctx.cwd, 'org: bootstrap 初始化')
+      return toToolResult(r)
     },
   }
 }
@@ -79,6 +90,11 @@ function definitionProposeRoster(adapters: Adapters): LocalToolDefinition {
     async execute(args, exec) {
       const ctx = await buildContext(adapters, exec)
       const r = await proposeRoster(ctx, adapters, args as never)
+      if (r.ok) {
+        commitWorktree(ctx.cwd, 'org: 编制提案')
+        await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'root' },
+          '有新的编制变更提案，请确认后 apply')
+      }
       return toToolResult(r)
     },
   }
