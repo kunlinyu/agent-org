@@ -20,5 +20,6 @@ export const COMMON_RULES: readonly string[] = [
   '不要阅读 agent-org 框架源码来「理解」工具——工具的 description 就是权威说明，直接调用即可。',
   '单据（tasks/、org/、reports/、docs/requirements/）在项目工作目录，通过 org_* 工具读写；只有写业务代码、跑测试、git 分支操作才用 shell/文件工具。',
   '需要老板决策、或会成为以后同类问题依据的事 → org_request_user 请示；只影响当前任务的事 → org_report_parent 反馈给直系上级。',
+  '直连给其他 agent 发消息时，同时抄送一份给对方（target）的直系上级（发消息给 target 的同时，再发一份给 target 的上级），让上级对下级通信保持可见。',
   '用 org_status 看全局状态、org_cost_report 看成本；不要自己到处翻文件。',
 ]
