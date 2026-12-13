@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { resolveMainBranch } from '../shared/index.js'
 
 /** 槽位目录在项目下的相对位置。 */
 export const SLOTS_DIR = 'slots'
@@ -24,10 +25,11 @@ export function cloneDefault(src: string, dest: string): void {
   execFileSync('git', ['clone', src, dest], { stdio: 'ignore' })
 }
 
-/** 默认重置到主干（fetch + reset --hard origin/main）。 */
+/** 默认重置到主干（探测主干分支 → fetch + reset --hard origin/<主干>）。 */
 export function resetDefault(dir: string): void {
+  const mainBranch = resolveMainBranch(dir)
   execFileSync('git', ['fetch', 'origin'], { cwd: dir, stdio: 'ignore' })
-  execFileSync('git', ['reset', '--hard', 'origin/main'], { cwd: dir, stdio: 'ignore' })
+  execFileSync('git', ['reset', '--hard', `origin/${mainBranch}`], { cwd: dir, stdio: 'ignore' })
 }
 
 /** 确保项目 .gitignore 忽略 slots/（避免 nested git 污染 commitWorktree 的 add -A）。 */

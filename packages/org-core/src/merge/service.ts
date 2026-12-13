@@ -1,13 +1,14 @@
 // merge/service：合入流程业务逻辑（rd 评审合入 / 打回）+ test-passed 有效性判定。
 // 不直接依赖 DSH 运行时；git 操作通过 deps.mergeBranch 注入，便于单测 mock。
 import { execFileSync } from 'node:child_process'
-import { optionalString, requireString, type CallerContext } from '../shared/index.js'
+import { optionalString, requireString, resolveMainBranch, type CallerContext } from '../shared/index.js'
 import { SpecStore, TaskStore } from '../tasks/store.js'
 import type { TaskEvent } from '../tasks/types.js'
 import type { MergeArgs, ServiceResult } from './types.js'
 
-/** 默认 git 合入：fetch 分支 → fast-forward 合入主干 → push 主干 → 删远程分支。 */
-export function mergeBranchDefault(cwd: string, branch: string, mainBranch = 'main'): void {
+/** 默认 git 合入：探测主干分支 → fetch 分支 → fast-forward 合入主干 → push 主干 → 删远程分支。 */
+export function mergeBranchDefault(cwd: string, branch: string): void {
+  const mainBranch = resolveMainBranch(cwd)
   execFileSync('git', ['fetch', 'origin', branch], { cwd, stdio: 'ignore' })
   execFileSync('git', ['merge', '--ff-only', `origin/${branch}`], { cwd, stdio: 'ignore' })
   execFileSync('git', ['push', 'origin', mainBranch], { cwd, stdio: 'ignore' })
