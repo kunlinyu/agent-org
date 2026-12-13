@@ -5,7 +5,7 @@
 //   - tools/result（emit）：观察最终结果，用于 test-passed 旁路标记。
 import type { Adapters } from '../adapter/index.js'
 import { isExecutor } from '../executors/service.js'
-import { makeStoreCache } from '../shared/index.js'
+import { makeStoreCache, resolveProjectRoot } from '../shared/index.js'
 import { TaskStore } from '../tasks/store.js'
 import { decideDangerousCommand, decideMergeDiscipline } from './command.js'
 import { decideSpecGate, isWriteTool, scanSpecStatusByAuthor } from './spec.js'
@@ -31,7 +31,7 @@ export function bindGates(adapters: Adapters, deps: GateDeps = {}): void {
     if (!agentId || !isExec(agentId)) return next()
     let cwd: string
     try {
-      cwd = await adapters.workingDirectory.ensure(agent as { readonly id: string })
+      cwd = resolveProjectRoot(await adapters.workingDirectory.ensure(agent as { readonly id: string }))
     } catch {
       return next() // fail-open：拿不到 cwd 不拦，避免误伤。
     }
@@ -67,7 +67,7 @@ export function bindGates(adapters: Adapters, deps: GateDeps = {}): void {
     if (!agentId || !isExec(agentId)) return
     void (async () => {
       try {
-        const cwd = await adapters.workingDirectory.ensure(agent as { readonly id: string })
+        const cwd = resolveProjectRoot(await adapters.workingDirectory.ensure(agent as { readonly id: string }))
         await recordTestPassed(cwd, agentId, taskStoreFor(cwd), new Date().toISOString())
       } catch {
         // test-passed 是旁路标记，失败不阻塞。
