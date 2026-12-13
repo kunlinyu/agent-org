@@ -212,3 +212,17 @@ test('release 无 merge-confirmed 被拒（DEV-16）', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('spawn 时 cwd 指向独立槽位目录（Step 15）', async () => {
+  resetExecutorHandles()
+  const adapters = makeAdapters()
+  let receivedCwd = null
+  adapters.subagent.startActivation = async (spec) => {
+    receivedCwd = spec.cwd
+    return { childId: 'session-exec-1', name: spec.name, result: Promise.resolve({}), dispose: async () => {} }
+  }
+  const rd = makeCtx({ cwd: '/proj' })
+  const r = await spawnExecutor(rd, adapters, {}, { ensureSlot: () => '/proj/slots/exec-1' })
+  assert.strictEqual(r.ok, true)
+  assert.strictEqual(receivedCwd, '/proj/slots/exec-1', 'spawn 的 cwd 应为独立槽位目录')
+})

@@ -5,6 +5,7 @@ import type { AgentRef } from '../adapter/types.js'
 import type { SubagentHandle } from '../adapter/subagent.js'
 import { generateId, requireString, type CallerContext } from '../shared/index.js'
 import { SpecStore, TaskStore } from '../tasks/store.js'
+import { ensureSlot } from '../slots/index.js'
 import type { SpecEvent, SpecRecord, TaskRecord } from '../tasks/types.js'
 import type { ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, SpawnExecutorArgs, SubmitSpecArgs } from './types.js'
 
@@ -33,10 +34,16 @@ async function resolveRdParent(adapters: SubagentAdapter, ctx: ExecutorContext):
  * org_spawn_executor：rd（或 root 代 rd）spawn 一个执行者；不绑任务，执行者自行认领。
  * 校验：仅 rd/root；容量（活跃执行者 < MAX_EXECUTORS）。
  */
+/** spawn 依赖注入点（测试注入 ensureSlot 避免真实 git clone）。 */
+export interface SpawnDeps {
+  ensureSlot?(cwd: string, name: string): string
+}
+
 export async function spawnExecutor(
   ctx: ExecutorContext,
   adapters: SubagentAdapter,
   args: SpawnExecutorArgs,
+  deps: SpawnDeps = {},
 ): Promise<ServiceResult> {
   const parent = await resolveRdParent(adapters, ctx)
   if (!parent) {
@@ -58,10 +65,13 @@ export async function spawnExecutor(
     '任务结束（合入并 merge-confirmed）后由 rd 释放你。',
   ].join('\n')
 
+  // Step 15：执行者 cwd 指向独立槽位目录（clone），改动不串槽。
+  const slotCwd = (deps.ensureSlot ?? ensureSlot)(ctx.cwd, name)
   const handle = await adapters.subagent.startActivation({
     prompt: [{ type: 'text', text: prompt }],
     label: name,
     name,
+    cwd: slotCwd,
     agentPreset: 'org-agent',
     maxDepth: 3,
     parent,
