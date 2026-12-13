@@ -15,6 +15,22 @@ export function isOrgProject(cwd: string): boolean {
   }
 }
 
+/** 槽位目录名（执行者 clone 所在子目录，Step 15 引入）。 */
+const SLOTS_DIR = 'slots'
+
+/**
+ * 若 cwd 位于 <项目>/slots/<name> 下，解析回项目根 <项目>。
+ * 原因：org_* 单据（tasks/spec/reports/org）真相源在项目仓库，而非执行者的槽位 clone；
+ * 执行者写代码仍在槽位 clone，但调 org_* 工具读写单据必须落在项目根。
+ */
+export function resolveProjectRoot(cwd: string): string {
+  const sep = cwd.includes('\\') ? '\\' : '/'
+  const marker = `${sep}${SLOTS_DIR}${sep}`
+  const idx = cwd.indexOf(marker)
+  if (idx > 0) return cwd.slice(0, idx)
+  return cwd
+}
+
 /** 从 exec 解析出的调用者身份。 */
 export interface CallerIdentity {
   readonly callerId: string
@@ -53,7 +69,9 @@ export async function bindCallerIdentity(
       callerSlot = callerId
     }
   }
-  const cwd = await adapters.workingDirectory.ensure(agent, exec.signal)
+  const rawCwd = await adapters.workingDirectory.ensure(agent, exec.signal)
+  // 槽位目录解析回项目根：执行者的 org_* 单据读写必须落在项目仓库，而非槽位 clone。
+  const cwd = resolveProjectRoot(rawCwd)
   if (requireOrg && !isOrgProject(cwd)) {
     throw new Error('当前不在 agent-org 项目目录（缺少 org/layout.yml）')
   }
