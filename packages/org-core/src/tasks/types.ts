@@ -8,7 +8,15 @@ export type TaskType = 'arch' | 'dev' | 'test-dev'
 export type TaskStatus = 'todo' | 'doing' | 'reviewing' | 'verifying' | 'done' | 'blocked' | 'waitingUser'
 
 export interface TaskEvent {
-  readonly type: 'created' | 'assigned' | 'updated' | 'merge-confirmed' | 'released' | 'test-passed'
+  readonly type:
+    | 'created'
+    | 'assigned'
+    | 'updated'
+    | 'merge-confirmed'
+    | 'released'
+    | 'test-passed'
+    | 'merge-rejected'
+    | 'test-invalidated'
   readonly at: string
   /** 操作者槽位（root 为 hrd）。 */
   readonly by?: string
@@ -18,6 +26,10 @@ export interface TaskEvent {
   readonly assignee?: string
   /** updated：变更的状态。 */
   readonly status?: TaskStatus
+  /** merge-rejected：打回原因。 */
+  readonly reason?: string
+  /** merge-confirmed：合入的分支名。 */
+  readonly branch?: string
 }
 
 export interface TaskRecord {

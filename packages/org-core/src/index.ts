@@ -12,6 +12,7 @@ import { registerExecutorTools } from './executors/index.js'
 import { registerOpsTools } from './ops/index.js'
 import { registerRequirementTools } from './requirements/index.js'
 import { registerTodoTools } from './todos/index.js'
+import { registerMergeTools } from './merge/index.js'
 import { bindGates } from './gates/index.js'
 import { startClock, markSyncedLayout, readLayoutText } from './clock/index.js'
 import { isOrgProject } from './shared/index.js'
@@ -33,6 +34,8 @@ export function apply(ctx: unknown, _config: unknown): void {
   // Step 12：注册需求单 + 私有待办工具。
   registerRequirementTools(adapters)
   registerTodoTools(adapters)
+  // Step 14：注册合入工具（rd 评审合入 / 打回）。
+  registerMergeTools(adapters)
   // Step 10：注册门禁（spec 门禁 + 命令/合入纪律门禁 + test-passed 检测）。
   bindGates(adapters)
   const host = ctx as { on?: unknown }

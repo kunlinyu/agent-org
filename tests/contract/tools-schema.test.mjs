@@ -8,6 +8,7 @@ import { registerExecutorTools } from '../../packages/org-core/dist/executors/to
 import { registerOpsTools } from '../../packages/org-core/dist/ops/tools.js'
 import { registerRequirementTools } from '../../packages/org-core/dist/requirements/tools.js'
 import { registerTodoTools } from '../../packages/org-core/dist/todos/tools.js'
+import { registerMergeTools } from '../../packages/org-core/dist/merge/tools.js'
 
 const VALID_TYPES = ['object', 'array', 'string', 'number', 'integer', 'boolean', 'null']
 
@@ -47,6 +48,7 @@ const MODULES = [
   ['ops', registerOpsTools],
   ['requirements', registerRequirementTools],
   ['todos', registerTodoTools],
+  ['merge', registerMergeTools],
 ]
 
 for (const [name, fn] of MODULES) {
