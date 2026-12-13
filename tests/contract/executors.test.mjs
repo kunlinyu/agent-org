@@ -31,9 +31,11 @@ function makeCtx(overrides = {}) {
 
 function makeAdapters() {
   const disposed = []
+  const fullAccess = []
   let n = 0
   return {
     disposed,
+    fullAccess,
     subagent: {
       startActivation: async (spec) => {
         n += 1
@@ -51,6 +53,7 @@ function makeAdapters() {
       interrupt: () => {},
     },
     agents: { get: (id) => ({ id }) },
+    permission: { setFullAccess: (id) => { fullAccess.push(id) } },
   }
 }
 
@@ -225,4 +228,13 @@ test('spawn 时 cwd 指向独立槽位目录（Step 15）', async () => {
   const r = await spawnExecutor(rd, adapters, {}, { ensureSlot: () => '/proj/slots/exec-1' })
   assert.strictEqual(r.ok, true)
   assert.strictEqual(receivedCwd, '/proj/slots/exec-1', 'spawn 的 cwd 应为独立槽位目录')
+})
+
+test('spawn 执行者后自动设为完全权限（Step 15 补）', async () => {
+  resetExecutorHandles()
+  const adapters = makeAdapters()
+  const rd = makeCtx({ cwd: 'x' })
+  const r = await spawnExecutor(rd, adapters, {})
+  assert.strictEqual(r.ok, true)
+  assert.deepStrictEqual(adapters.fullAccess, [r.executorId], 'spawn 后应把执行者设为完全权限')
 })

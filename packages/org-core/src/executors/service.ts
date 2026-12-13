@@ -19,7 +19,7 @@ const executorHandles = new Map<string, SubagentHandle>()
 /** 工具调用上下文。 */
 export type ExecutorContext = CallerContext
 
-type SubagentAdapter = Pick<Adapters, 'subagent' | 'agents'>
+type SubagentAdapter = Pick<Adapters, 'subagent' | 'agents' | 'permission'>
 
 /** 解析 spawn 执行者的 parent（rd 的 live agent）。 */
 async function resolveRdParent(adapters: SubagentAdapter, ctx: ExecutorContext): Promise<AgentRef | undefined> {
@@ -84,6 +84,8 @@ export async function spawnExecutor(
     signal: new AbortController().signal,
   })
   executorHandles.set(handle.childId, handle)
+  // Step 15 补：执行者默认 workspace-write 禁命名管道，git push 会挂 sh.exe；切成完全权限绕开。
+  adapters.permission.setFullAccess(handle.childId)
   return { ok: true, executorId: handle.childId, executorName: name }
 }
 

@@ -10,6 +10,7 @@ import { bindHooks, type HooksAdapter } from './hooks.js'
 import { bindWorkingDirectory, type WorkingDirectoryAdapter } from './workingDirectory.js'
 import { bindSessions, type SessionsAdapter } from './sessions.js'
 import { bindAgents, type AgentsAdapter } from './agents.js'
+import { bindPermission, type PermissionAdapter } from './permission.js'
 
 export interface Adapters {
   readonly subagent: SubagentAdapter
@@ -20,6 +21,7 @@ export interface Adapters {
   readonly workingDirectory: WorkingDirectoryAdapter
   readonly sessions: SessionsAdapter
   readonly agents: AgentsAdapter
+  readonly permission: PermissionAdapter
 }
 
 export function bindAdapters(ctx: unknown): Adapters {
@@ -32,6 +34,7 @@ export function bindAdapters(ctx: unknown): Adapters {
     workingDirectory: bindWorkingDirectory(ctx),
     sessions: bindSessions(ctx),
     agents: bindAgents(ctx),
+    permission: bindPermission(ctx),
   }
 }
 
@@ -43,4 +46,5 @@ export type { HooksAdapter } from './hooks.js'
 export type { WorkingDirectoryAdapter } from './workingDirectory.js'
 export type { SessionsAdapter, SessionRef, SessionHeaderRef } from './sessions.js'
 export type { AgentsAdapter } from './agents.js'
+export type { PermissionAdapter } from './permission.js'
 export type { SessionId, MessageId, AgentRef } from './types.js'

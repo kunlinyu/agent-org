@@ -58,6 +58,7 @@ function makeAdapters(cwd) {
     },
     workingDirectory: { ensure: async () => cwd },
     agents: { get: (id) => ({ id, status: 'idle' }), statusOf: () => 'idle' },
+    permission: { setFullAccess: () => {} },
   }
   return { defs, sent, adapters }
 }
