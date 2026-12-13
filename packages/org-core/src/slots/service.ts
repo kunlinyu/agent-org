@@ -20,9 +20,19 @@ export interface SlotDeps {
   reset?(dir: string): void
 }
 
-/** 默认首次 clone（clone 项目仓库到槽位目录）。 */
+/** 默认首次 clone：优先 clone 项目仓库的 origin（中心 bare 远程）；无 origin 则回退 clone 本地工作树。 */
 export function cloneDefault(src: string, dest: string): void {
-  execFileSync('git', ['clone', src, dest], { stdio: 'ignore' })
+  let originUrl = ''
+  try {
+    originUrl = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: src, encoding: 'utf8' }).trim()
+  } catch {
+    originUrl = ''
+  }
+  if (originUrl !== '') {
+    execFileSync('git', ['clone', originUrl, dest], { stdio: 'ignore' })
+  } else {
+    execFileSync('git', ['clone', src, dest], { stdio: 'ignore' })
+  }
 }
 
 /** 默认重置到主干（探测主干分支 → fetch + reset --hard origin/<主干>）。 */
