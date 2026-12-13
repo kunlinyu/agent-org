@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { TaskStore, ReportStore } from '../../packages/org-core/dist/tasks/store.js'
 import { assignTask, updateTask, reportParent } from '../../packages/org-core/dist/tasks/service.js'
+import { RequirementStore } from '../../packages/org-core/dist/requirements/store.js'
+import { createRequirement } from '../../packages/org-core/dist/requirements/service.js'
 
 function makeProject() {
   return mkdtempSync(join(tmpdir(), 'org-tasks-'))
@@ -145,6 +147,41 @@ test('org_update_task 只操作自己的任务（当前 assignee / creator / roo
     // creator（rd）可更新。
     const byCreator = await updateTask(rd, store, { taskId: 'task-6', summary: '更新现状' })
     assert.strictEqual(byCreator.ok, true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('挂 reqId 时校验需求单存在（防悬空，不强制 approved）', async () => {
+  const dir = makeProject()
+  try {
+    const reqStore = new RequirementStore(dir)
+    const prd = makeCtx({ cwd: dir, callerId: 'session-prd', callerSlot: 'prd' })
+    await createRequirement(prd, reqStore, { reqId: 'req-1', title: 'x', priority: 'P1' })
+
+    const store = new TaskStore(dir)
+    const rd = makeCtx({ cwd: dir })
+
+    const ok = await assignTask(rd, store, {
+      taskId: 'task-8',
+      type: 'dev',
+      goal: 'x',
+      acceptanceCriteria: 'y',
+      reqId: 'req-1',
+    })
+    assert.strictEqual(ok.ok, true)
+    assert.strictEqual(store.read('task-8').reqId, 'req-1')
+
+    const dangling = await assignTask(rd, store, {
+      taskId: 'task-9',
+      type: 'dev',
+      goal: 'x',
+      acceptanceCriteria: 'y',
+      reqId: 'req-nope',
+    })
+    assert.strictEqual(dangling.ok, false)
+    assert.match(dangling.error, /需求单不存在/)
+    assert.strictEqual(store.exists('task-9'), false)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

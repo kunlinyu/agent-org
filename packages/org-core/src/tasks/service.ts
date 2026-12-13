@@ -1,6 +1,9 @@
 // tasks/service：任务卡 + 汇报的业务逻辑（校验 + 权限 + 状态机）。
 // 不直接依赖 DSH 运行时；通过 TaskContext 注入调用者身份，便于单测 mock。
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { generateId, optionalString, optionalStringArray, requireString } from '../shared/index.js'
+import { REQUIREMENTS_DIR } from '../requirements/store.js'
 import { ReportStore, TaskStore } from './store.js'
 import type {
   AssignTaskArgs,
@@ -49,12 +52,17 @@ function createTask(ctx: TaskContext, store: TaskStore, taskId: string, args: As
   }
   const goal = requireString(args?.goal, 'goal')
   const acceptanceCriteria = requireString(args?.acceptanceCriteria, 'acceptanceCriteria')
+  const reqId = optionalString(args?.reqId, 'reqId')
+  // 轻校验：reqId 存在性（防悬空；不强制 approved）。
+  if (reqId !== undefined && !existsSync(join(ctx.cwd, REQUIREMENTS_DIR, `${reqId}.md`))) {
+    return { ok: false, taskId, error: `reqId ${reqId} 对应的需求单不存在（${REQUIREMENTS_DIR}/${reqId}.md）` }
+  }
   const now = ctx.now()
   const createdEvent: TaskEvent = { type: 'created', at: now, by: ctx.callerSlot, creator: ctx.callerSlot }
   const record: TaskRecord = {
     taskId,
     type: type as TaskType,
-    ...(optionalString(args?.reqId, 'reqId') !== undefined ? { reqId: optionalString(args?.reqId, 'reqId') } : {}),
+    ...(reqId !== undefined ? { reqId } : {}),
     goal,
     acceptanceCriteria,
     subdirs: optionalStringArray(args?.subdirs, 'subdirs') ?? [],
