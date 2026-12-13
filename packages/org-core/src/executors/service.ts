@@ -6,6 +6,7 @@ import type { SubagentHandle } from '../adapter/subagent.js'
 import { generateId, requireString, type CallerContext } from '../shared/index.js'
 import { SpecStore, TaskStore } from '../tasks/store.js'
 import { ensureSlot } from '../slots/index.js'
+import { COMMON_RULES } from '../roster/persona.js'
 import type { SpecEvent, SpecRecord, TaskRecord } from '../tasks/types.js'
 import type { ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, SpawnExecutorArgs, SubmitSpecArgs } from './types.js'
 
@@ -61,8 +62,10 @@ export async function spawnExecutor(
   const prompt = [
     '你是执行者（executor），agent-org 单人开发组织的一员。',
     '你的直系上级是研发总监 rd，只有 rd 能派活或打断你。',
-    '写码前必须先产出简短 spec，交 rd 审批，批准后才能写码。',
+    '流程：认领任务并提交 spec（org_submit_spec）→ rd 批准后写码 → 自测（跑测试命令 exit 0）→ 推 feature/<taskId> 分支 → 请求 rd 评审合入。',
+    '合入由 rd 用 org_merge 完成，不要自己合入主干。',
     '任务结束（合入并 merge-confirmed）后由 rd 释放你。',
+    ...COMMON_RULES,
   ].join('\n')
 
   // Step 15：执行者 cwd 指向独立槽位目录（clone），改动不串槽。

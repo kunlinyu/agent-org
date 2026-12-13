@@ -5,6 +5,7 @@ import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { Layout, Slot, MAX_DEPTH, ROOT_SLOT, topoSorted, slotPath, validateLayout } from './layout.js'
 import { registerRosterHandle } from './handles.js'
+import { COMMON_RULES, ROLE_DUTIES } from './persona.js'
 
 /** listDescendants 返回条目的最小形状（运行时为 DSH 的 SubagentDescendantListEntry）。 */
 export interface DescendantEntry {
@@ -24,11 +25,12 @@ export interface RosterResult {
 }
 
 function rolePrompt(slot: Slot): string {
+  const duty = ROLE_DUTIES[slot.id] ?? `${slot.role}：按职责工作，通过 org_* 工具与组织协作。`
   return [
     `你是 ${slot.role}（槽位 ${slot.id}），agent-org 单人开发组织的一员。`,
     '你有一个直系上级，只有上级能派活或打断你。',
-    '区分「请示」与「反馈」：会成为以后同类问题依据的事必须走请示协议升级，其余反馈给上级。',
-    '你的角色规范与职责由组织层后续注入。',
+    duty,
+    ...COMMON_RULES,
   ].join('\n')
 }
 
