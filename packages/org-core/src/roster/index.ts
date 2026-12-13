@@ -13,3 +13,4 @@ export {
 export type { Slot, Layout } from './layout.js'
 export { loadLayout } from './loadLayout.js'
 export type { LoadLayoutResult } from './loadLayout.js'
+export { registerRosterHandle, getRosterHandle, resetRosterHandles } from './handles.js'

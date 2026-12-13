@@ -2,6 +2,7 @@
 import type { Adapters } from '../adapter/index.js'
 import type { CallerContext } from '../shared/index.js'
 import { ensureRoster, validateLayout, type DescendantEntry, type Layout, type Slot } from '../roster/index.js'
+import { getRosterHandle } from '../roster/handles.js'
 import { scanTaskRecords } from '../projections/scan.js'
 import { markSyncedLayout, readLayoutText } from '../clock/index.js'
 import { computeCostReport } from '../cost/index.js'
@@ -93,15 +94,16 @@ export async function proposeRoster(
   const root = adapters.subagent.rootOf(ctx.callerAgent)
   // 增：立即 spawn 缺失槽位（幂等）。
   const roster = await ensureRoster(adapters, root, newLayout)
-  // 删：优雅 drain（interrupt 被删槽位的 agent，不瞬间杀；dispose 收口留 Step 14）。
+  // 删：优雅 drain——先 interrupt 停止当前 turn，再 dispose 真正销毁（Step 16，不瞬间杀）。
   const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
   const released: string[] = []
   for (const slotId of proposal.remove) {
     const entry = descendants.find((d) => d.path === slotId || d.path?.endsWith(`/${slotId}`))
-    if (entry) {
-      adapters.subagent.interrupt(entry.id, { kind: 'ancestor', agent: ctx.callerAgent })
-      released.push(slotId)
-    }
+    if (!entry) continue
+    adapters.subagent.interrupt(entry.id, { kind: 'ancestor', agent: ctx.callerAgent })
+    const handle = getRosterHandle(slotId)
+    if (handle) await handle.dispose()
+    released.push(slotId)
   }
 
   const note =

@@ -4,6 +4,7 @@
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { Layout, Slot, MAX_DEPTH, ROOT_SLOT, topoSorted, slotPath, validateLayout } from './layout.js'
+import { registerRosterHandle } from './handles.js'
 
 /** listDescendants 返回条目的最小形状（运行时为 DSH 的 SubagentDescendantListEntry）。 */
 export interface DescendantEntry {
@@ -91,6 +92,7 @@ export async function ensureRoster(
       signal: new AbortController().signal,
     })
 
+    registerRosterHandle(slot.id, handle)
     roster[slot.id] = handle.childId
     spawned.push(slot.id)
   }

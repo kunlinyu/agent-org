@@ -12,6 +12,7 @@ import {
   pause,
   resume,
 } from '../../packages/org-core/dist/ops/service.js'
+import { registerRosterHandle, resetRosterHandles } from '../../packages/org-core/dist/roster/handles.js'
 
 function makeProject() {
   return mkdtempSync(join(tmpdir(), 'org-ops-'))
@@ -124,6 +125,7 @@ test('propose_roster 提案写草案 + 固定回显，不改 layout', async () =
 })
 
 test('propose_roster apply 写回 layout + 增 spawn + 删 drain', async () => {
+  resetRosterHandles()
   const dir = makeProject()
   try {
     bootstrap(makeCtx({ cwd: dir }), {})
@@ -239,6 +241,34 @@ test('propose_roster apply 当 spawn 失败时报告 errors（不再假装成功
     assert.strictEqual(r.ok, true)
     assert.match(r.message, /增 spawn 有 \d+ 个失败/, r.message)
   } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('propose_roster apply「删」有句柄时 dispose 真正销毁（Step 16）', async () => {
+  resetRosterHandles()
+  const dir = makeProject()
+  try {
+    bootstrap(makeCtx({ cwd: dir }), {})
+    const root = makeCtx({ cwd: dir })
+    const adapters = makeAdapters()
+    // 模拟 tester 之前被 ensureRoster spawn 过：登记句柄。
+    let disposed = null
+    registerRosterHandle('tester', {
+      childId: 's-tester',
+      name: 'tester',
+      result: Promise.resolve({}),
+      dispose: async () => {
+        disposed = 'tester'
+      },
+    })
+    await proposeRoster(root, adapters, { remove: ['tester'], reason: 'x' })
+    const r = await proposeRoster(root, adapters, { apply: true })
+    assert.strictEqual(r.ok, true)
+    assert.strictEqual(disposed, 'tester', '有句柄时应 dispose 真正销毁')
+    assert.ok(adapters.interrupted.includes('s-tester'), 'dispose 前先 interrupt 停止当前 turn')
+  } finally {
+    resetRosterHandles()
     rmSync(dir, { recursive: true, force: true })
   }
 })
