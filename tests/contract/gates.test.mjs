@@ -119,6 +119,8 @@ test('测试命令与结果判定', () => {
   assert.ok(isTestCommand('bash', 'npm run test'))
   assert.ok(isTestCommand('bash', 'node --test tests/*.test.js'))
   assert.ok(isTestCommand('bash', 'npx jest'))
+  assert.ok(isTestCommand('pwsh', 'python -m unittest test_hello.py'))
+  assert.ok(isTestCommand('pwsh', 'python3 -m pytest -q'))
   assert.ok(!isTestCommand('bash', 'ls -la'))
   assert.ok(!isTestCommand('write', 'pnpm test'))
 
