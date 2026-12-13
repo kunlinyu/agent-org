@@ -8,8 +8,8 @@
 
 ## 当前状态
 
-**实现阶段**：Step 1–8 已完成并验证（工程骨架、adapter 契约、org-presets、roster 建树、requests 请示协议、tools 三批工具），另完成两轮重构（抽 shared 层、callerSlot 语义统一）。
-下一步是 Step 9–11（projections 投影 / gates 门禁 / clock + cost）。
+**实现阶段**：Step 1–13 已完成并验证（工程骨架、adapter 契约、org-presets、roster 建树、requests 请示协议、tools 三批、projections、gates、clock/cost、需求单/待办、事件通知/git commit），另完成两轮重构（抽 shared 层、callerSlot 语义统一）。
+下一步是 Step 14（合入门禁，阶段三）。
 
 > **进度真相源是 [docs/06-开发进展.md](docs/06-开发进展.md)**，本节的描述可能滞后，以 06 的总进度表为准。
 
@@ -57,12 +57,14 @@ pnpm build            # 先构建（dist 不入库，install 前必须 build）
 | 文档 | 内容 |
 |---|---|
 | [docs/00-文档目录.md](docs/00-文档目录.md) | 全部文档的索引与简介 |
-| [docs/01-需求说明书.md](docs/01-需求说明书.md) | 需求基线：100+ 条编号化需求、验收标准、未决事项（v1.10） |
+| [docs/01-需求说明书.md](docs/01-需求说明书.md) | 需求基线：100+ 条编号化需求、验收标准、未决事项（v1.11） |
 | [docs/02-实现方案.md](docs/02-实现方案.md) | 实现方案（定稿） |
-| [docs/03-实施计划.md](docs/03-实施计划.md) | 实施计划：拓扑序 18 步、独立验收 |
+| [docs/03-实施计划.md](docs/03-实施计划.md) | 实施计划：拓扑序 52 步、15 阶段、独立验收 |
 | [docs/04-org-core-架构图.html](docs/04-org-core-架构图.html) | org-core 系统架构图 |
 | [docs/05-org-client-架构图.html](docs/05-org-client-架构图.html) | org-client 系统架构图 |
 | [docs/06-开发进展.md](docs/06-开发进展.md) | **开发进展台账：逐步实现记录、验收结果、commit 与遗留（进度真相源）** |
+| [docs/07-遗留台账.md](docs/07-遗留台账.md) | 遗留项对账台账（按归属 Step 分组） |
+| [docs/08-客户端面板产品需求.md](docs/08-客户端面板产品需求.md) | 客户端面板 PRD（5 tab + 状态条） |
 
 ## 三条核心设计
 
