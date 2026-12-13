@@ -1,8 +1,8 @@
 // todos/tools：把私有待办暴露为 org_todo 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
 import {
+  applyWriteEffects,
   bindCallerContext,
-  commitWorktree,
   makeStoreCache,
   renderJson,
   requireOk,
@@ -63,7 +63,7 @@ function definitionTodo(adapters: Adapters): LocalToolDefinition {
       const ctx = await buildContext(adapters, exec)
       const r = await manageTodo(ctx, todoStoreFor(ctx.cwd), args as never)
       if (r.ok && (args as TodoArgs).action !== 'list') {
-        commitWorktree(ctx.cwd, `org: 待办 ${r.slot}`)
+        await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, { commit: `org: 待办 ${r.slot}` })
       }
       return toToolResult(r)
     },

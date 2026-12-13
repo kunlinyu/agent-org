@@ -25,6 +25,9 @@ export interface CallerIdentity {
   readonly callerAgent: AgentRef
 }
 
+/** 工具调用上下文 = 身份 + 当前时间源；各领域 service 的 Context 统一复用此类型。 */
+export type CallerContext = CallerIdentity & { readonly now: () => string }
+
 /**
  * 从工具执行上下文解析调用者身份 + 项目目录。
  * requireOrg=false 时放行「未初始化目录」（仅 org_bootstrap 用，避免鸡生蛋）。
@@ -62,7 +65,7 @@ export async function bindCallerContext(
   adapters: Adapters,
   exec: ToolExec,
   requireOrg = true,
-): Promise<CallerIdentity & { readonly now: () => string }> {
+): Promise<CallerContext> {
   const id = await bindCallerIdentity(adapters, exec, requireOrg)
   return { ...id, now: () => new Date().toISOString() }
 }

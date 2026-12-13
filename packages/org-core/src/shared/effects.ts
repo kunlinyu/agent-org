@@ -46,3 +46,24 @@ export async function sendNotification(
     // 通知失败不阻断主流程。
   }
 }
+
+/** 写操作后的统一副作用描述。 */
+export interface WriteEffects {
+  /** git commit 文案；省略则不 commit。 */
+  readonly commit?: string
+  /** 通知目标 + 文案；省略则不通知。 */
+  readonly notify?: { readonly target: NotifyTarget; readonly message: string }
+}
+
+/** 写操作成功后统一收口副作用：git commit（可选）+ send_message 通知（可选）。 */
+export async function applyWriteEffects(
+  adapters: Adapters,
+  caller: AgentRef,
+  cwd: string,
+  effects: WriteEffects,
+): Promise<void> {
+  if (effects.commit !== undefined) commitWorktree(cwd, effects.commit)
+  if (effects.notify !== undefined) {
+    await sendNotification(adapters, rootOfCaller(adapters, caller), effects.notify.target, effects.notify.message)
+  }
+}

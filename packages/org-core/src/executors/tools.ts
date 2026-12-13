@@ -1,13 +1,11 @@
 // executors/tools：把执行者/spec 暴露为四个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
 import {
+  applyWriteEffects,
   bindCallerContext,
-  commitWorktree,
   makeStoreCache,
   renderJson,
   requireOk,
-  rootOfCaller,
-  sendNotification,
   type LocalToolDefinition,
   type ToolExec,
 } from '../shared/index.js'
@@ -84,9 +82,10 @@ function definitionReleaseExecutor(adapters: Adapters): LocalToolDefinition {
       const ctx = await buildContext(adapters, exec)
       const r = await releaseExecutor(ctx, adapters, taskStoreFor(ctx.cwd), args as never)
       if (r.ok) {
-        commitWorktree(ctx.cwd, `org: 释放执行者 ${r.taskId}`)
-        await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'slot', slot: 'rd' },
-          `任务「${r.taskId}」的执行者已释放`)
+        await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
+          commit: `org: 释放执行者 ${r.taskId}`,
+          notify: { target: { kind: 'slot', slot: 'rd' }, message: `任务「${r.taskId}」的执行者已释放` },
+        })
       }
       return toToolResult(r)
     },
@@ -112,9 +111,10 @@ function definitionSubmitSpec(adapters: Adapters): LocalToolDefinition {
       const ctx = await buildContext(adapters, exec)
       const r = await submitSpec(ctx, taskStoreFor(ctx.cwd), specStoreFor(ctx.cwd), args as never)
       if (r.ok) {
-        commitWorktree(ctx.cwd, `org: spec 提交 ${r.taskId}`)
-        await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'slot', slot: 'rd' },
-          `任务「${r.taskId}」的 spec 已提交，请评审`)
+        await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
+          commit: `org: spec 提交 ${r.taskId}`,
+          notify: { target: { kind: 'slot', slot: 'rd' }, message: `任务「${r.taskId}」的 spec 已提交，请评审` },
+        })
       }
       return toToolResult(r)
     },
@@ -140,12 +140,13 @@ function definitionReviewSpec(adapters: Adapters): LocalToolDefinition {
       const ctx = await buildContext(adapters, exec)
       const r = await reviewSpec(ctx, taskStoreFor(ctx.cwd), specStoreFor(ctx.cwd), args as never)
       if (r.ok) {
-        commitWorktree(ctx.cwd, `org: spec 评审 ${r.taskId}`)
         const spec = specStoreFor(ctx.cwd).read(r.taskId!)
-        if (spec) {
-          await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'session', id: spec.author },
-            `你的 spec（任务 ${spec.taskId}）已被${(args as ReviewSpecArgs).approve ? '批准' : '驳回'}`)
-        }
+        await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
+          commit: `org: spec 评审 ${r.taskId}`,
+          notify: spec
+            ? { target: { kind: 'session' as const, id: spec.author }, message: `你的 spec（任务 ${spec.taskId}）已被${(args as ReviewSpecArgs).approve ? '批准' : '驳回'}` }
+            : undefined,
+        })
       }
       return toToolResult(r)
     },

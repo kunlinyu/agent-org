@@ -1,12 +1,10 @@
 // ops/tools：把编制/观测/控制/初始化暴露为六个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
 import {
+  applyWriteEffects,
   bindCallerContext,
-  commitWorktree,
   renderJson,
   requireOk,
-  rootOfCaller,
-  sendNotification,
   type LocalToolDefinition,
   type ToolExec,
 } from '../shared/index.js'
@@ -64,7 +62,7 @@ function definitionBootstrap(adapters: Adapters): LocalToolDefinition {
     async execute(_args, exec) {
       const ctx = await buildContext(adapters, exec, false)
       const r = bootstrap(ctx, {})
-      if (r.ok) commitWorktree(ctx.cwd, 'org: bootstrap 初始化')
+      if (r.ok) await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, { commit: 'org: bootstrap 初始化' })
       return toToolResult(r)
     },
   }
@@ -91,9 +89,10 @@ function definitionProposeRoster(adapters: Adapters): LocalToolDefinition {
       const ctx = await buildContext(adapters, exec)
       const r = await proposeRoster(ctx, adapters, args as never)
       if (r.ok) {
-        commitWorktree(ctx.cwd, 'org: 编制提案')
-        await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'root' },
-          '有新的编制变更提案，请确认后 apply')
+        await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
+          commit: 'org: 编制提案',
+          notify: { target: { kind: 'root' }, message: '有新的编制变更提案，请确认后 apply' },
+        })
       }
       return toToolResult(r)
     },

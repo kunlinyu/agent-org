@@ -1,20 +1,11 @@
 // todos/service：私有待办的业务逻辑（校验 + 可见性权限 + open→done）。
 // 不直接依赖 DSH 运行时；通过 TodoContext 注入调用者身份，便于单测 mock。
-import { optionalString, requireString } from '../shared/index.js'
-import type { AgentRef } from '../adapter/types.js'
+import { optionalString, requireString, type CallerContext } from '../shared/index.js'
 import { TodoStore } from './store.js'
 import type { ServiceResult, TodoArgs, TodoItem, TodoListRecord } from './types.js'
 
 /** 工具调用上下文（由 tools.ts 从 DSH 运行时组装）。 */
-export interface TodoContext {
-  readonly cwd: string
-  readonly callerId: string
-  readonly callerIsRoot: boolean
-  readonly callerSlot: string
-  /** 调用者 live agent（通知 sendMessage 的 sender）。 */
-  readonly callerAgent: AgentRef
-  now(): string
-}
+export type TodoContext = CallerContext
 
 /** 可读：本人 + hr + hrd。 */
 function canRead(ctx: TodoContext, slot: string): boolean {

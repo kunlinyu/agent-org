@@ -2,8 +2,7 @@
 // 不直接依赖 DSH 运行时；通过 TaskContext 注入调用者身份，便于单测 mock。
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { generateId, optionalString, optionalStringArray, requireString } from '../shared/index.js'
-import type { AgentRef } from '../adapter/types.js'
+import { generateId, optionalString, optionalStringArray, requireString, type CallerContext } from '../shared/index.js'
 import { REQUIREMENTS_DIR } from '../requirements/store.js'
 import { ReportStore, TaskStore } from './store.js'
 import type {
@@ -20,15 +19,7 @@ import type {
 const TASK_TYPES: readonly TaskType[] = ['arch', 'dev', 'test-dev']
 
 /** 工具调用上下文（由 tools.ts 从 DSH 运行时组装）。 */
-export interface TaskContext {
-  readonly cwd: string
-  readonly callerId: string
-  readonly callerIsRoot: boolean
-  readonly callerSlot: string
-  /** 调用者 live agent（通知 sendMessage 的 sender）。 */
-  readonly callerAgent: AgentRef
-  now(): string
-}
+export type TaskContext = CallerContext
 
 /**
  * org_assign_task：rd 创建任务（写任务卡）；root 改派（追加 assignee）；pm 排期（milestone）。

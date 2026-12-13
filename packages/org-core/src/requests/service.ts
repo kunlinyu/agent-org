@@ -1,7 +1,6 @@
 // requests/service：请示协议的业务逻辑（校验 + 幂等 + 权限 + 状态机）。
 // 不直接依赖 DSH 运行时；通过 RequestContext 注入调用者身份与上级判定，便于单测 mock。
-import { generateId, requireOk, requireString } from '../shared/index.js'
-import type { AgentRef } from '../adapter/types.js'
+import { generateId, requireOk, requireString, type CallerContext } from '../shared/index.js'
 import type {
   AnswerArgs,
   CancelArgs,
@@ -14,21 +13,9 @@ import type {
 import { RequestStore } from './store.js'
 
 /** 工具调用上下文（由 tools.ts 从 DSH 运行时组装）。 */
-export interface RequestContext {
-  /** 项目根（会话工作目录）。 */
-  readonly cwd: string
-  /** 调用者会话 id。 */
-  readonly callerId: string
-  /** 调用者是否为老板（树根，header.origin !== 'subagent'）。 */
-  readonly callerIsRoot: boolean
-  /** 调用者槽位 id（root 为 hrd，子代理为名字）。 */
-  readonly callerSlot: string
-  /** 调用者 live agent（通知 sendMessage 的 sender）。 */
-  readonly callerAgent: AgentRef
+export interface RequestContext extends CallerContext {
   /** 判断 callerId 是否是 originSessionId 的直属上级。 */
   isSuperiorOf(callerId: string, originSessionId: string): boolean | Promise<boolean>
-  /** 当前时间（ISO 字符串，事件时间戳）。 */
-  now(): string
 }
 
 /**

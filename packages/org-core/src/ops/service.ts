@@ -1,6 +1,6 @@
 // ops/service：编制（propose/apply）+ 观测（status/cost）+ 控制（pause/resume）+ 初始化（bootstrap）。
 import type { Adapters } from '../adapter/index.js'
-import type { AgentRef } from '../adapter/types.js'
+import type { CallerContext } from '../shared/index.js'
 import { ensureRoster, validateLayout, type DescendantEntry, type Layout, type Slot } from '../roster/index.js'
 import { scanTaskRecords } from '../projections/scan.js'
 import { markSyncedLayout, readLayoutText } from '../clock/index.js'
@@ -17,14 +17,7 @@ import type {
 } from './types.js'
 
 /** 工具调用上下文。 */
-export interface OpsContext {
-  readonly cwd: string
-  readonly callerId: string
-  readonly callerIsRoot: boolean
-  readonly callerSlot: string
-  readonly callerAgent: AgentRef
-  now(): string
-}
+export type OpsContext = CallerContext
 
 type SubagentAdapter = Pick<Adapters, 'subagent' | 'agents'>
 

@@ -1,13 +1,11 @@
 // tasks/tools：把任务/通信暴露为三个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
 import {
+  applyWriteEffects,
   bindCallerContext,
-  commitWorktree,
   makeStoreCache,
   renderJson,
   requireOk,
-  rootOfCaller,
-  sendNotification,
   type LocalToolDefinition,
   type ToolExec,
 } from '../shared/index.js'
@@ -76,12 +74,14 @@ function definitionAssignTask(adapters: Adapters): LocalToolDefinition {
       const ctx = await buildContext(adapters, exec)
       const r = await assignTask(ctx, taskStoreFor(ctx.cwd), args as never)
       if (r.ok) {
-        commitWorktree(ctx.cwd, `org: 任务 ${r.taskId}`)
         const a = args as AssignTaskArgs
-        if (a.assignee !== undefined) {
-          await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'session', id: a.assignee },
-            `你被指派了任务「${a.taskId}」，请查看任务卡并认领`)
-        }
+        await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
+          commit: `org: 任务 ${r.taskId}`,
+          notify:
+            a.assignee !== undefined
+              ? { target: { kind: 'session' as const, id: a.assignee }, message: `你被指派了任务「${a.taskId}」，请查看任务卡并认领` }
+              : undefined,
+        })
       }
       return toToolResult(r)
     },
@@ -111,7 +111,7 @@ function definitionUpdateTask(adapters: Adapters): LocalToolDefinition {
     async execute(args, exec) {
       const ctx = await buildContext(adapters, exec)
       const r = await updateTask(ctx, taskStoreFor(ctx.cwd), args as never)
-      if (r.ok) commitWorktree(ctx.cwd, `org: 更新任务 ${r.taskId}`)
+      if (r.ok) await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, { commit: `org: 更新任务 ${r.taskId}` })
       return toToolResult(r)
     },
   }
@@ -141,12 +141,13 @@ function definitionReportParent(adapters: Adapters): LocalToolDefinition {
       const ctx = await buildContext(adapters, exec)
       const r = await reportParent(ctx, taskStoreFor(ctx.cwd), reportStoreFor(ctx.cwd), args as never)
       if (r.ok) {
-        commitWorktree(ctx.cwd, `org: 汇报 ${r.reportId}`)
         const task = taskStoreFor(ctx.cwd).read(r.taskId!)
-        if (task) {
-          await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'slot', slot: task.creator },
-            `收到关于任务「${task.taskId}」的汇报：${(args as ReportArgs).conclusion}`)
-        }
+        await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
+          commit: `org: 汇报 ${r.reportId}`,
+          notify: task
+            ? { target: { kind: 'slot', slot: task.creator }, message: `收到关于任务「${task.taskId}」的汇报：${(args as ReportArgs).conclusion}` }
+            : undefined,
+        })
       }
       return toToolResult(r)
     },

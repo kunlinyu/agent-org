@@ -1,13 +1,11 @@
 // requirements/tools：把需求单暴露为两个 org_* 工具（手写 ToolDefinition）。
 import type { Adapters } from '../adapter/index.js'
 import {
+  applyWriteEffects,
   bindCallerContext,
-  commitWorktree,
   makeStoreCache,
   renderJson,
   requireOk,
-  rootOfCaller,
-  sendNotification,
   type LocalToolDefinition,
   type ToolExec,
 } from '../shared/index.js'
@@ -59,9 +57,10 @@ function definitionCreateRequirement(adapters: Adapters): LocalToolDefinition {
       const ctx = await buildContext(adapters, exec)
       const r = await createRequirement(ctx, requirementStoreFor(ctx.cwd), args as never)
       if (r.ok) {
-        commitWorktree(ctx.cwd, `org: 需求 ${r.reqId}`)
-        await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'root' },
-          `新需求「${r.reqId}」已创建，待你放行`)
+        await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
+          commit: `org: 需求 ${r.reqId}`,
+          notify: { target: { kind: 'root' }, message: `新需求「${r.reqId}」已创建，待你放行` },
+        })
       }
       return toToolResult(r)
     },
@@ -88,12 +87,13 @@ function definitionReviewRequirement(adapters: Adapters): LocalToolDefinition {
       const ctx = await buildContext(adapters, exec)
       const r = await reviewRequirement(ctx, requirementStoreFor(ctx.cwd), args as never)
       if (r.ok) {
-        commitWorktree(ctx.cwd, `org: 需求评审 ${r.reqId}`)
         const rec = requirementStoreFor(ctx.cwd).read(r.reqId!)
-        if (rec) {
-          await sendNotification(adapters, rootOfCaller(adapters, ctx.callerAgent), { kind: 'slot', slot: rec.creator },
-            `需求「${rec.reqId}」已被${(args as ReviewRequirementArgs).approve ? '放行' : '驳回'}`)
-        }
+        await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
+          commit: `org: 需求评审 ${r.reqId}`,
+          notify: rec
+            ? { target: { kind: 'slot', slot: rec.creator }, message: `需求「${rec.reqId}」已被${(args as ReviewRequirementArgs).approve ? '放行' : '驳回'}` }
+            : undefined,
+        })
       }
       return toToolResult(r)
     },

@@ -1,7 +1,6 @@
 // requirements/service：需求单的业务逻辑（校验 + 权限 + 状态机）。
 // 不直接依赖 DSH 运行时；通过 RequirementContext 注入调用者身份，便于单测 mock。
-import { optionalString, requireString } from '../shared/index.js'
-import type { AgentRef } from '../adapter/types.js'
+import { optionalString, requireString, type CallerContext } from '../shared/index.js'
 import { RequirementStore } from './store.js'
 import type {
   CreateRequirementArgs,
@@ -12,15 +11,7 @@ import type {
 } from './types.js'
 
 /** 工具调用上下文（由 tools.ts 从 DSH 运行时组装）。 */
-export interface RequirementContext {
-  readonly cwd: string
-  readonly callerId: string
-  readonly callerIsRoot: boolean
-  readonly callerSlot: string
-  /** 调用者 live agent（通知 sendMessage 的 sender）。 */
-  readonly callerAgent: AgentRef
-  now(): string
-}
+export type RequirementContext = CallerContext
 
 /**
  * org_create_requirement：prd（或 root）创建需求单并定优先级（DEV-3）。

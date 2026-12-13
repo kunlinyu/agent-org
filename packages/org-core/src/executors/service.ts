@@ -3,7 +3,7 @@
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import type { SubagentHandle } from '../adapter/subagent.js'
-import { generateId, requireString } from '../shared/index.js'
+import { generateId, requireString, type CallerContext } from '../shared/index.js'
 import { SpecStore, TaskStore } from '../tasks/store.js'
 import type { SpecEvent, SpecRecord, TaskRecord } from '../tasks/types.js'
 import type { ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, SpawnExecutorArgs, SubmitSpecArgs } from './types.js'
@@ -15,15 +15,7 @@ export const MAX_EXECUTORS = 3
 const executorHandles = new Map<string, SubagentHandle>()
 
 /** 工具调用上下文。 */
-export interface ExecutorContext {
-  readonly cwd: string
-  readonly callerId: string
-  readonly callerIsRoot: boolean
-  readonly callerSlot: string
-  /** 调用者 live agent（spawn 的 parent 或 interrupt 的 authority）。 */
-  readonly callerAgent: AgentRef
-  now(): string
-}
+export type ExecutorContext = CallerContext
 
 type SubagentAdapter = Pick<Adapters, 'subagent' | 'agents'>
 
