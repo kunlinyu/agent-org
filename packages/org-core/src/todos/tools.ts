@@ -4,32 +4,21 @@ import {
   applyWriteEffects,
   bindCallerContext,
   makeStoreCache,
+  outputSchema,
   renderJson,
   requireOk,
   type LocalToolDefinition,
-  type ToolExec,
 } from '../shared/index.js'
 import { TodoStore } from './store.js'
-import { manageTodo, type TodoContext } from './service.js'
+import { manageTodo } from './service.js'
 import type { ServiceResult, TodoArgs, ToolResult } from './types.js'
 
-const OUTPUT_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    ok: { type: 'boolean' },
-    slot: { type: 'string' },
-    items: { type: 'array', items: { type: 'object', additionalProperties: true } },
-    message: { type: 'string' },
-  },
-  required: ['ok', 'message'],
-} as const
+const OUTPUT_SCHEMA = outputSchema({
+  slot: { type: 'string' },
+  items: { type: 'array', items: { type: 'object', additionalProperties: true } },
+})
 
 const todoStoreFor = makeStoreCache((cwd: string) => new TodoStore(cwd))
-
-function buildContext(adapters: Adapters, exec: ToolExec): Promise<TodoContext> {
-  return bindCallerContext(adapters, exec)
-}
 
 function toToolResult(r: ServiceResult): ToolResult {
   requireOk(r)
@@ -60,7 +49,7 @@ function definitionTodo(adapters: Adapters): LocalToolDefinition {
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(args, exec) {
-      const ctx = await buildContext(adapters, exec)
+      const ctx = await bindCallerContext(adapters, exec)
       const r = await manageTodo(ctx, todoStoreFor(ctx.cwd), args as never)
       if (r.ok && (args as TodoArgs).action !== 'list') {
         await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, { commit: `org: 待办 ${r.slot}` })

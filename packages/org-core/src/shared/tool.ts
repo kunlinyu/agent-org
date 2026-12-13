@@ -43,3 +43,13 @@ export function makeStoreCache<T>(factory: (cwd: string) => T): (cwd: string) =>
 export function requireOk(r: { ok: boolean; error?: string }): void {
   if (!r.ok) throw new Error(r.error ?? '请求失败')
 }
+
+/** 生成手写工具的 output.schema：公共 ok/message/required 由本函数提供，额外字段由 extra 注入。 */
+export function outputSchema(extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    properties: { ok: { type: 'boolean' }, message: { type: 'string' }, ...extra },
+    required: ['ok', 'message'],
+  }
+}

@@ -4,31 +4,18 @@ import {
   applyWriteEffects,
   bindCallerContext,
   makeStoreCache,
+  outputSchema,
   renderJson,
   requireOk,
   type LocalToolDefinition,
-  type ToolExec,
 } from '../shared/index.js'
 import { RequirementStore } from './store.js'
-import { createRequirement, reviewRequirement, type RequirementContext } from './service.js'
+import { createRequirement, reviewRequirement } from './service.js'
 import type { ReviewRequirementArgs, ServiceResult, ToolResult } from './types.js'
 
-const OUTPUT_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    ok: { type: 'boolean' },
-    reqId: { type: 'string' },
-    message: { type: 'string' },
-  },
-  required: ['ok', 'message'],
-} as const
+const OUTPUT_SCHEMA = outputSchema({ reqId: { type: 'string' } })
 
 const requirementStoreFor = makeStoreCache((cwd: string) => new RequirementStore(cwd))
-
-function buildContext(adapters: Adapters, exec: ToolExec): Promise<RequirementContext> {
-  return bindCallerContext(adapters, exec)
-}
 
 function toToolResult(r: ServiceResult): ToolResult {
   requireOk(r)
@@ -54,7 +41,7 @@ function definitionCreateRequirement(adapters: Adapters): LocalToolDefinition {
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(args, exec) {
-      const ctx = await buildContext(adapters, exec)
+      const ctx = await bindCallerContext(adapters, exec)
       const r = await createRequirement(ctx, requirementStoreFor(ctx.cwd), args as never)
       if (r.ok) {
         await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
@@ -84,7 +71,7 @@ function definitionReviewRequirement(adapters: Adapters): LocalToolDefinition {
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(args, exec) {
-      const ctx = await buildContext(adapters, exec)
+      const ctx = await bindCallerContext(adapters, exec)
       const r = await reviewRequirement(ctx, requirementStoreFor(ctx.cwd), args as never)
       if (r.ok) {
         const rec = requirementStoreFor(ctx.cwd).read(r.reqId!)

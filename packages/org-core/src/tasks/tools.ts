@@ -4,33 +4,19 @@ import {
   applyWriteEffects,
   bindCallerContext,
   makeStoreCache,
+  outputSchema,
   renderJson,
   requireOk,
   type LocalToolDefinition,
-  type ToolExec,
 } from '../shared/index.js'
 import { ReportStore, TaskStore } from './store.js'
-import { assignTask, reportParent, updateTask, type TaskContext } from './service.js'
+import { assignTask, reportParent, updateTask } from './service.js'
 import type { AssignTaskArgs, ReportArgs, ServiceResult, ToolResult } from './types.js'
 
-const OUTPUT_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    ok: { type: 'boolean' },
-    taskId: { type: 'string' },
-    reportId: { type: 'string' },
-    message: { type: 'string' },
-  },
-  required: ['ok', 'message'],
-} as const
+const OUTPUT_SCHEMA = outputSchema({ taskId: { type: 'string' }, reportId: { type: 'string' } })
 
 const taskStoreFor = makeStoreCache((cwd: string) => new TaskStore(cwd))
 const reportStoreFor = makeStoreCache((cwd: string) => new ReportStore(cwd))
-
-function buildContext(adapters: Adapters, exec: ToolExec): Promise<TaskContext> {
-  return bindCallerContext(adapters, exec)
-}
 
 function toToolResult(r: ServiceResult): ToolResult {
   requireOk(r)
@@ -71,7 +57,7 @@ function definitionAssignTask(adapters: Adapters): LocalToolDefinition {
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(args, exec) {
-      const ctx = await buildContext(adapters, exec)
+      const ctx = await bindCallerContext(adapters, exec)
       const r = await assignTask(ctx, taskStoreFor(ctx.cwd), args as never)
       if (r.ok) {
         const a = args as AssignTaskArgs
@@ -109,7 +95,7 @@ function definitionUpdateTask(adapters: Adapters): LocalToolDefinition {
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(args, exec) {
-      const ctx = await buildContext(adapters, exec)
+      const ctx = await bindCallerContext(adapters, exec)
       const r = await updateTask(ctx, taskStoreFor(ctx.cwd), args as never)
       if (r.ok) await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, { commit: `org: 更新任务 ${r.taskId}` })
       return toToolResult(r)
@@ -138,7 +124,7 @@ function definitionReportParent(adapters: Adapters): LocalToolDefinition {
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(args, exec) {
-      const ctx = await buildContext(adapters, exec)
+      const ctx = await bindCallerContext(adapters, exec)
       const r = await reportParent(ctx, taskStoreFor(ctx.cwd), reportStoreFor(ctx.cwd), args as never)
       if (r.ok) {
         const task = taskStoreFor(ctx.cwd).read(r.taskId!)

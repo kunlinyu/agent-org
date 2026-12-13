@@ -4,33 +4,19 @@ import {
   applyWriteEffects,
   bindCallerContext,
   makeStoreCache,
+  outputSchema,
   renderJson,
   requireOk,
   type LocalToolDefinition,
-  type ToolExec,
 } from '../shared/index.js'
 import { SpecStore, TaskStore } from '../tasks/store.js'
-import { releaseExecutor, reviewSpec, spawnExecutor, submitSpec, type ExecutorContext } from './service.js'
+import { releaseExecutor, reviewSpec, spawnExecutor, submitSpec } from './service.js'
 import type { ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, ToolResult } from './types.js'
 
-const OUTPUT_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    ok: { type: 'boolean' },
-    taskId: { type: 'string' },
-    executorId: { type: 'string' },
-    message: { type: 'string' },
-  },
-  required: ['ok', 'message'],
-} as const
+const OUTPUT_SCHEMA = outputSchema({ taskId: { type: 'string' }, executorId: { type: 'string' } })
 
 const taskStoreFor = makeStoreCache((cwd: string) => new TaskStore(cwd))
 const specStoreFor = makeStoreCache((cwd: string) => new SpecStore(cwd))
-
-function buildContext(adapters: Adapters, exec: ToolExec): Promise<ExecutorContext> {
-  return bindCallerContext(adapters, exec)
-}
 
 function toToolResult(r: ServiceResult): ToolResult {
   requireOk(r)
@@ -57,7 +43,7 @@ function definitionSpawnExecutor(adapters: Adapters): LocalToolDefinition {
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(args, exec) {
-      const ctx = await buildContext(adapters, exec)
+      const ctx = await bindCallerContext(adapters, exec)
       const r = await spawnExecutor(ctx, adapters, args as never)
       return toToolResult(r)
     },
@@ -79,7 +65,7 @@ function definitionReleaseExecutor(adapters: Adapters): LocalToolDefinition {
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(args, exec) {
-      const ctx = await buildContext(adapters, exec)
+      const ctx = await bindCallerContext(adapters, exec)
       const r = await releaseExecutor(ctx, adapters, taskStoreFor(ctx.cwd), args as never)
       if (r.ok) {
         await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
@@ -108,7 +94,7 @@ function definitionSubmitSpec(adapters: Adapters): LocalToolDefinition {
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(args, exec) {
-      const ctx = await buildContext(adapters, exec)
+      const ctx = await bindCallerContext(adapters, exec)
       const r = await submitSpec(ctx, taskStoreFor(ctx.cwd), specStoreFor(ctx.cwd), args as never)
       if (r.ok) {
         await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
@@ -137,7 +123,7 @@ function definitionReviewSpec(adapters: Adapters): LocalToolDefinition {
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(args, exec) {
-      const ctx = await buildContext(adapters, exec)
+      const ctx = await bindCallerContext(adapters, exec)
       const r = await reviewSpec(ctx, taskStoreFor(ctx.cwd), specStoreFor(ctx.cwd), args as never)
       if (r.ok) {
         const spec = specStoreFor(ctx.cwd).read(r.taskId!)

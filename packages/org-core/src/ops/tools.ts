@@ -3,6 +3,7 @@ import type { Adapters } from '../adapter/index.js'
 import {
   applyWriteEffects,
   bindCallerContext,
+  outputSchema,
   renderJson,
   requireOk,
   type LocalToolDefinition,
@@ -11,17 +12,7 @@ import {
 import { bootstrap, costReport, pause, proposeRoster, resume, status, type OpsContext } from './service.js'
 import type { ServiceResult, ToolResult } from './types.js'
 
-const OUTPUT_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    ok: { type: 'boolean' },
-    message: { type: 'string' },
-    preview: { type: 'string' },
-    data: { type: 'object', additionalProperties: true },
-  },
-  required: ['ok', 'message'],
-} as const
+const OUTPUT_SCHEMA = outputSchema({ preview: { type: 'string' }, data: { type: 'object', additionalProperties: true } })
 
 const SLOT_SCHEMA = {
   type: 'object',
