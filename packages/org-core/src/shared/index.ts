@@ -2,7 +2,7 @@
 export { serializeFrontmatter, parseFrontmatter } from './frontmatter.js'
 export { generateId } from './id.js'
 export { requireString, optionalString, optionalStringArray } from './validate.js'
-export { SerializedStore } from './store.js'
+export { SerializedStore, FrontmatterStore } from './store.js'
 export { renderJson, makeStoreCache, requireOk, type ToolExec, type LocalToolDefinition } from './tool.js'
 export { isOrgProject, bindCallerIdentity, bindCallerContext, type CallerIdentity, type CallerContext } from './context.js'
 export { commitWorktree, sendNotification, applyWriteEffects, rootOfCaller, type NotifyTarget, type WriteEffects } from './effects.js'

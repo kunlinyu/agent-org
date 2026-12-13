@@ -1,6 +1,7 @@
 // shared/store：串行队列基类（同一目录内读写事务不交错 = 单进程唯一写入者）+ tmp→rename 原子写。
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { parseFrontmatter, serializeFrontmatter } from './frontmatter.js'
 
 export abstract class SerializedStore {
   private queue: Promise<unknown> = Promise.resolve()
@@ -23,5 +24,29 @@ export abstract class SerializedStore {
     const tmp = `${file}.tmp`
     writeFileSync(tmp, text, 'utf8')
     renameSync(tmp, file)
+  }
+}
+
+/**
+ * 单文件 frontmatter 单据的通用落盘器：read/write/exists 收口在此，
+ * 子类只提供 filePath（路径模板）、idOf（从 record 取 id）、renderBody（正文）。
+ */
+export abstract class FrontmatterStore<T extends object> extends SerializedStore {
+  protected abstract filePath(id: string): string
+  protected abstract renderBody(record: T): string
+  protected abstract idOf(record: T): string
+
+  read(id: string): T | undefined {
+    const file = this.filePath(id)
+    if (!existsSync(file)) return undefined
+    return parseFrontmatter<T>(readFileSync(file, 'utf8'))
+  }
+
+  write(record: T): void {
+    this.writeAtomic(this.filePath(this.idOf(record)), serializeFrontmatter(record, this.renderBody(record)))
+  }
+
+  exists(id: string): boolean {
+    return existsSync(this.filePath(id))
   }
 }
