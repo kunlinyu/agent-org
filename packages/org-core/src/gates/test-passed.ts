@@ -11,6 +11,7 @@ const TEST_COMMAND_PATTERNS: readonly RegExp[] = [
   /\bjest\b/i,
   /\b(?:mocha|pytest)\b/i,
   /\bpython(?:3)?\s+-m\s+(?:unittest|pytest)\b/i,
+  /\bpython(?:3)?\s+[^\s;|&]*test[^\s;|&]*\.py\b/i,
   /\b(?:go|cargo|mvn)\s+test\b/i,
 ]
 
