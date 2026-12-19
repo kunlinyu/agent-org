@@ -1,8 +1,13 @@
 // ops/types：编制 + 观测 + 控制 + 初始化的领域类型。
 import type { Slot } from '../roster/index.js'
 
-/** org_bootstrap 入参（无参，仅未初始化时可用）。 */
-export interface BootstrapArgs {}
+/** org_bootstrap 入参（仅未初始化时可用）。 */
+export interface BootstrapArgs {
+  /** 项目仓库 git 地址；省略/空 = 本地新建并展开项目模板。 */
+  projectRepo?: string | null
+  /** 团队规范仓库 git 地址；省略/空 = 本地新建并展开团队规范模板（roles seed）。 */
+  teamRepo?: string | null
+}
 
 /** org_propose_roster 入参（两段式：apply=false 提案，apply=true 确认后执行）。 */
 export interface ProposeRosterArgs {

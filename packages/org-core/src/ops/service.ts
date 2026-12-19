@@ -1,4 +1,6 @@
 // ops/service：编制（propose/apply）+ 观测（status/cost）+ 控制（pause/resume）+ 初始化（bootstrap）。
+import { execFileSync } from 'node:child_process'
+import { join } from 'node:path'
 import type { Adapters } from '../adapter/index.js'
 import type { CallerContext } from '../shared/index.js'
 import { ensureRoster, validateLayout, type DescendantEntry, type Layout, type Slot } from '../roster/index.js'
@@ -7,6 +9,7 @@ import { scanTaskRecords } from '../projections/scan.js'
 import { markSyncedLayout, readLayoutText } from '../clock/index.js'
 import { computeCostReport } from '../cost/index.js'
 import { bootstrapProject, isBootstrapped, readLayout, readProposal, writeLayout, writeProposal } from './store.js'
+import { expandTemplate, TEAM_REPO_DIR, type ExpandResult } from '../templates/index.js'
 import type {
   BootstrapArgs,
   CostReportArgs,
@@ -38,12 +41,47 @@ function renderProposal(add: readonly Slot[], remove: readonly string[], reason?
   return lines.join('\n')
 }
 
-/** org_bootstrap：仅 root + 未初始化。 */
-export function bootstrap(ctx: OpsContext, _args: BootstrapArgs): ServiceResult {
+/** bootstrap 依赖注入点（测试注入 git clone / 模板展开）。 */
+export interface BootstrapDeps {
+  cloneRepo?(url: string, dest: string): void
+  expandProject?(dest: string): ExpandResult
+  expandTeam?(dest: string): ExpandResult
+}
+
+/** 默认 clone：git clone <url> <dest>。 */
+export function cloneRepoDefault(url: string, dest: string): void {
+  execFileSync('git', ['clone', url, dest], { stdio: 'ignore' })
+}
+
+/** org_bootstrap：仅 root + 未初始化。三场景分叉：clone 或本地新建 + 展开模板。 */
+export function bootstrap(ctx: OpsContext, args: BootstrapArgs, deps: BootstrapDeps = {}): ServiceResult {
   if (!ctx.callerIsRoot) return { ok: false, error: 'org_bootstrap 仅限 root' }
   if (isBootstrapped(ctx.cwd)) return { ok: false, error: '项目已初始化（已存在 org/layout.yml）' }
+  const cloneRepo = deps.cloneRepo ?? cloneRepoDefault
+  const expandProject = deps.expandProject ?? ((dest: string) => expandTemplate('project-repo', dest))
+  const expandTeam = deps.expandTeam ?? ((dest: string) => expandTemplate('team-repo', dest))
+  const teamDir = join(ctx.cwd, TEAM_REPO_DIR)
+
+  // 项目仓库：clone 或本地新建 + 展开项目模板。
+  if (args.projectRepo) {
+    cloneRepo(args.projectRepo, ctx.cwd)
+  } else {
+    expandProject(ctx.cwd)
+  }
+  // 团队规范仓库：clone（不重展开 seed）或本地新建 + 展开 roles seed。
+  if (args.teamRepo) {
+    cloneRepo(args.teamRepo, teamDir)
+  } else {
+    expandTeam(teamDir)
+  }
+  // org 骨架：layout.yml（不覆盖已有）+ 目录 + org/tools.yml。
   bootstrapProject(ctx.cwd)
-  return { ok: true, message: '已生成 org/layout.yml（默认 8 角色编制）+ org/tasks/reports 目录骨架' }
+
+  const parts = [
+    args.projectRepo ? 'clone 项目仓库' : '展开项目模板',
+    args.teamRepo ? 'clone 团队规范仓库' : '展开团队规范模板（roles seed）',
+  ]
+  return { ok: true, message: `已初始化：${parts.join(' + ')}；生成 org/layout.yml + 目录骨架 + org/tools.yml` }
 }
 
 /**

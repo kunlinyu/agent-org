@@ -37,12 +37,34 @@ export function writeProposal(cwd: string, proposal: RosterProposal): void {
   writeFileSync(join(dir, PROPOSAL_FILE), stringify(proposal, { lineWidth: 0 }), 'utf8')
 }
 
-/** org_bootstrap：生成 layout.yml（DEFAULT_LAYOUT）+ 必要目录骨架。 */
+/** 团队规范仓库在项目下的相对路径（写入 org/tools.yml）。 */
+export const TEAM_REPO_REL = './team-repo'
+
+/** org_bootstrap：写 layout.yml（不覆盖已有）+ 目录骨架 + org/tools.yml。 */
 export function bootstrapProject(cwd: string): void {
-  writeLayout(cwd, DEFAULT_LAYOUT)
-  for (const dir of ['org', 'tasks', 'reports']) {
+  // layout.yml：已存在不覆盖（clone 场景团队已有编制）。
+  if (!existsSync(join(cwd, 'org', 'layout.yml'))) {
+    writeLayout(cwd, DEFAULT_LAYOUT)
+  }
+  for (const dir of [
+    'org/requests',
+    'org/todos',
+    'tasks',
+    'reports',
+    'docs/requirements',
+    'rules/roles',
+    'rules/paths',
+  ]) {
     mkdirSync(join(cwd, dir), { recursive: true })
   }
+  writeToolsConfig(cwd, TEAM_REPO_REL)
+}
+
+/** 写 org/tools.yml（记录团队规范仓库相对路径，跨机 git pull 可迁移）。 */
+function writeToolsConfig(cwd: string, teamRepo: string): void {
+  const dir = join(cwd, 'org')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'tools.yml'), `# 组织工具配置（org_bootstrap 写入）\n${stringify({ teamRepo })}\n`, 'utf8')
 }
 
 /** 判断是否已初始化（有 org/layout.yml）。 */

@@ -10,7 +10,7 @@ import {
   type ToolExec,
 } from '../shared/index.js'
 import { bootstrap, costReport, pause, proposeRoster, resume, status, type OpsContext } from './service.js'
-import type { ServiceResult, ToolResult } from './types.js'
+import type { BootstrapArgs, ServiceResult, ToolResult } from './types.js'
 
 const OUTPUT_SCHEMA = outputSchema({ preview: { type: 'string' }, data: { type: 'object', additionalProperties: true } })
 
@@ -47,12 +47,19 @@ function definitionBootstrap(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_bootstrap',
     description:
-      'Initialize an agent-org project: generate org/layout.yml (default roster) and directory skeleton. Only root, only when not yet initialized.',
-    parameters: EMPTY_PARAMS,
+      'Initialize an agent-org project: clone project/team-norms repos, or expand local templates (roles seed), then write org/layout.yml and directory skeleton. Only root, only when not yet initialized.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        projectRepo: { type: 'string', description: '项目仓库 git 地址；省略 = 本地新建并展开项目模板。' },
+        teamRepo: { type: 'string', description: '团队规范仓库 git 地址；省略 = 本地新建并展开 roles seed。' },
+      },
+    },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
-    async execute(_args, exec) {
+    async execute(args, exec) {
       const ctx = await buildContext(adapters, exec, false)
-      const r = bootstrap(ctx, {})
+      const r = bootstrap(ctx, (args ?? {}) as BootstrapArgs)
       if (r.ok) await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, { commit: 'org: bootstrap 初始化' })
       return toToolResult(r)
     },
