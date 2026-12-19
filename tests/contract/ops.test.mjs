@@ -74,17 +74,17 @@ function makeAdapters(descendants = DEFAULT_DESCENDANTS) {
   }
 }
 
-test('bootstrap 生成 layout.yml + 目录；重复 bootstrap 被拒', () => {
+test('bootstrap 生成 layout.yml + 目录；重复 bootstrap 被拒', async () => {
   const dir = makeProject()
   try {
     const root = makeCtx({ cwd: dir })
-    const r = bootstrap(root, {})
+    const r = await bootstrap(root, makeAdapters(), {})
     assert.strictEqual(r.ok, true)
     assert.ok(existsSync(join(dir, 'org', 'layout.yml')), 'layout.yml 应生成')
     assert.ok(readFileSync(join(dir, 'org', 'layout.yml'), 'utf8').includes('version: 1'))
     assert.ok(existsSync(join(dir, 'tasks')))
 
-    const dup = bootstrap(root, {})
+    const dup = await bootstrap(root, makeAdapters(), {})
     assert.strictEqual(dup.ok, false)
     assert.match(dup.error, /已初始化/)
   } finally {
@@ -92,10 +92,10 @@ test('bootstrap 生成 layout.yml + 目录；重复 bootstrap 被拒', () => {
   }
 })
 
-test('bootstrap 非 root 被拒', () => {
+test('bootstrap 非 root 被拒', async () => {
   const dir = makeProject()
   try {
-    const r = bootstrap(makeCtx({ cwd: dir, callerIsRoot: false, callerSlot: 'rd' }), {})
+    const r = await bootstrap(makeCtx({ cwd: dir, callerIsRoot: false, callerSlot: 'rd' }), makeAdapters(), {})
     assert.strictEqual(r.ok, false)
     assert.match(r.error, /仅限 root/)
   } finally {
@@ -106,7 +106,7 @@ test('bootstrap 非 root 被拒', () => {
 test('propose_roster 提案写草案 + 固定回显，不改 layout', async () => {
   const dir = makeProject()
   try {
-    bootstrap(makeCtx({ cwd: dir }), {})
+    await bootstrap(makeCtx({ cwd: dir }), makeAdapters(), {})
     const root = makeCtx({ cwd: dir })
     const adapters = makeAdapters()
     const add = [{ id: 'qa', role: '测试负责人', parent: 'rd', depth: 2, resident: true }]
@@ -129,7 +129,7 @@ test('propose_roster apply 写回 layout + 增 spawn + 删 drain', async () => {
   resetRosterHandles()
   const dir = makeProject()
   try {
-    bootstrap(makeCtx({ cwd: dir }), {})
+    await bootstrap(makeCtx({ cwd: dir }), makeAdapters(), {})
     const root = makeCtx({ cwd: dir })
     const adapters = makeAdapters()
     const add = [{ id: 'qa', role: '测试负责人', parent: 'rd', depth: 2, resident: true }]
@@ -156,7 +156,7 @@ test('propose_roster apply 写回 layout + 增 spawn + 删 drain', async () => {
 test('propose_roster 非 root 被拒', async () => {
   const dir = makeProject()
   try {
-    bootstrap(makeCtx({ cwd: dir }), {})
+    await bootstrap(makeCtx({ cwd: dir }), makeAdapters(), {})
     const rd = makeCtx({ cwd: dir, callerIsRoot: false, callerSlot: 'rd' })
     const r = await proposeRoster(rd, makeAdapters(), { add: [] })
     assert.strictEqual(r.ok, false)
@@ -169,7 +169,7 @@ test('propose_roster 非 root 被拒', async () => {
 test('status 只读返回树 + 任务统计，不写文件', async () => {
   const dir = makeProject()
   try {
-    bootstrap(makeCtx({ cwd: dir }), {})
+    await bootstrap(makeCtx({ cwd: dir }), makeAdapters(), {})
     const ctx = makeCtx({ cwd: dir })
     const r = await status(ctx, makeAdapters())
     assert.strictEqual(r.ok, true)
@@ -187,7 +187,7 @@ test('status 只读返回树 + 任务统计，不写文件', async () => {
 test('status 关联 per-agent 当前任务（AC-2）', async () => {
   const dir = makeProject()
   try {
-    bootstrap(makeCtx({ cwd: dir }), {})
+    await bootstrap(makeCtx({ cwd: dir }), makeAdapters(), {})
     writeFileSync(join(dir, 'tasks', 't-1.md'), [
       '---',
       'taskId: t-1',
@@ -227,7 +227,7 @@ test('cost_report 仅 hr/root，返回估算值并标注非账单', () => {
 test('pause 二次确认 + 全树 steer；resume 全树 steer', async () => {
   const dir = makeProject()
   try {
-    bootstrap(makeCtx({ cwd: dir }), {})
+    await bootstrap(makeCtx({ cwd: dir }), makeAdapters(), {})
     const root = makeCtx({ cwd: dir })
     const adapters = makeAdapters()
 
@@ -256,7 +256,7 @@ test('pause 二次确认 + 全树 steer；resume 全树 steer', async () => {
 test('propose_roster apply 当 spawn 失败时报告 errors（不再假装成功）', async () => {
   const dir = makeProject()
   try {
-    bootstrap(makeCtx({ cwd: dir }), {})
+    await bootstrap(makeCtx({ cwd: dir }), makeAdapters(), {})
     const root = makeCtx({ cwd: dir })
     const adapters = makeAdapters()
     // 让 agents.get 返回 undefined：模拟 parent 非 live agent，导致 ensureRoster 的 spawn 失败。
@@ -276,7 +276,7 @@ test('propose_roster apply「删」有句柄时 dispose 真正销毁（Step 16�
   resetRosterHandles()
   const dir = makeProject()
   try {
-    bootstrap(makeCtx({ cwd: dir }), {})
+    await bootstrap(makeCtx({ cwd: dir }), makeAdapters(), {})
     const root = makeCtx({ cwd: dir })
     const adapters = makeAdapters()
     // 模拟 tester 之前被 ensureRoster spawn 过：登记句柄。

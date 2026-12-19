@@ -59,7 +59,7 @@ function definitionBootstrap(adapters: Adapters): LocalToolDefinition {
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(args, exec) {
       const ctx = await buildContext(adapters, exec, false)
-      const r = bootstrap(ctx, (args ?? {}) as BootstrapArgs)
+      const r = await bootstrap(ctx, adapters, (args ?? {}) as BootstrapArgs)
       if (r.ok) await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, { commit: 'org: bootstrap 初始化' })
       return toToolResult(r)
     },

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import type { Adapters } from '../adapter/index.js'
 import type { CallerContext } from '../shared/index.js'
-import { ensureRoster, validateLayout, type DescendantEntry, type Layout, type Slot } from '../roster/index.js'
+import { ensureRoster, loadLayout, validateLayout, type DescendantEntry, type Layout, type Slot } from '../roster/index.js'
 import { getRosterHandle } from '../roster/handles.js'
 import { scanTaskRecords } from '../projections/scan.js'
 import { markSyncedLayout, readLayoutText } from '../clock/index.js'
@@ -53,8 +53,13 @@ export function cloneRepoDefault(url: string, dest: string): void {
   execFileSync('git', ['clone', url, dest], { stdio: 'ignore' })
 }
 
-/** org_bootstrap：仅 root + 未初始化。三场景分叉：clone 或本地新建 + 展开模板。 */
-export function bootstrap(ctx: OpsContext, args: BootstrapArgs, deps: BootstrapDeps = {}): ServiceResult {
+/** org_bootstrap：仅 root + 未初始化。三场景分叉（clone / 本地新建 + 展开模板）+ 建树。 */
+export async function bootstrap(
+  ctx: OpsContext,
+  adapters: SubagentAdapter,
+  args: BootstrapArgs,
+  deps: BootstrapDeps = {},
+): Promise<ServiceResult> {
   if (!ctx.callerIsRoot) return { ok: false, error: 'org_bootstrap 仅限 root' }
   if (isBootstrapped(ctx.cwd)) return { ok: false, error: '项目已初始化（已存在 org/layout.yml）' }
   const cloneRepo = deps.cloneRepo ?? cloneRepoDefault
@@ -77,11 +82,27 @@ export function bootstrap(ctx: OpsContext, args: BootstrapArgs, deps: BootstrapD
   // org 骨架：layout.yml（不覆盖已有）+ 目录 + org/tools.yml。
   bootstrapProject(ctx.cwd)
 
+  // 建树（Step 22 补漏）：init 完成即 spawn，不用再新开会话触发 agent/created。
+  let spawnNote = ''
+  const loaded = loadLayout(ctx.cwd)
+  if (loaded.ok) {
+    const root = adapters.subagent.rootOf(ctx.callerAgent)
+    const roster = await ensureRoster(adapters, root, loaded.layout)
+    if (roster.errors.length > 0) {
+      spawnNote = `；建树被拦截：${roster.errors.join('; ')}`
+    } else if (roster.spawned.length > 0) {
+      spawnNote = `；已建树 ${roster.spawned.length} 个角色（${roster.spawned.join(', ')}）`
+    } else {
+      spawnNote = '；建树：全部角色已存在（幂等）'
+    }
+    markSyncedLayout(readLayoutText(ctx.cwd))
+  }
+
   const parts = [
     args.projectRepo ? 'clone 项目仓库' : '展开项目模板',
     args.teamRepo ? 'clone 团队规范仓库' : '展开团队规范模板（roles seed）',
   ]
-  return { ok: true, message: `已初始化：${parts.join(' + ')}；生成 org/layout.yml + 目录骨架 + org/tools.yml` }
+  return { ok: true, message: `已初始化：${parts.join(' + ')}${spawnNote}` }
 }
 
 /**
