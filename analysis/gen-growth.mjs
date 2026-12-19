@@ -34,6 +34,12 @@ const PHASES = [
   { hash: '6551c46', label: 'S11' },
   { hash: '1de9dfd', label: 'S12' },
   { hash: 'a4c14bf', label: 'S13' },
+  { hash: '3302de2', label: 'S14' },
+  { hash: '01d66af', label: 'S15' },
+  { hash: '49db470', label: 'S16' },
+  { hash: '4093831', label: 'S17-19' },
+  { hash: 'c4c0c24', label: 'S20+22' },
+  { hash: '4cb4f98', label: 'S21' },
 ]
 
 function categorize(path) {
@@ -207,7 +213,7 @@ const html = `<!doctype html>
   <div class="sub">按 commit 序号（0 ~ ${N - 1}，仅含对三类文件有改动的 commit，旧 → 新）统计累计净行数（新增 − 删除）。analysis/ 目录本身不参与统计。</div>
   <div class="legend">${legendItems}</div>
   ${svg.join('')}
-  <div class="note">说明：净行数 = 新增 − 删除，重构 commit（去重）会使曲线下凹，格式化 commit（长行拆行）会使行数虚增；阶段划分（需求分析 / 设计 / S1–S13）为依据 git 历史人工标注的近似边界。由 analysis/gen-growth.mjs 生成。</div>
+  <div class="note">说明：净行数 = 新增 − 删除，重构 commit（去重）会使曲线下凹，格式化 commit（长行拆行）会使行数虚增；阶段划分（需求分析 / 设计 / S1–S21）为依据 git 历史人工标注的近似边界。由 analysis/gen-growth.mjs 生成。</div>
 </body>
 </html>
 `
