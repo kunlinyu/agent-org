@@ -16,10 +16,11 @@ import { registerMergeTools } from './merge/index.js'
 import { bindGates } from './gates/index.js'
 import { startClock, registerClockTools, markSyncedLayout, readLayoutText } from './clock/index.js'
 import { isOrgProject } from './shared/index.js'
+import { registerInitSkill, type SkillRegistry } from './init/skill.js'
 import type { AgentRef } from './adapter/types.js'
 
 /** 声明 org-core 依赖的 Host Service（Cordis 依赖注入）。 */
-export const inject = ['subagents', 'timer', 'storageDomain', 'tools', 'sessions', 'workingDirectory', 'agents', 'permissionPresets']
+export const inject = ['subagents', 'timer', 'storageDomain', 'tools', 'sessions', 'workingDirectory', 'agents', 'permissionPresets', 'skills']
 
 export function apply(ctx: unknown, _config: unknown): void {
   const adapters: Adapters = bindAdapters(ctx)
@@ -38,6 +39,9 @@ export function apply(ctx: unknown, _config: unknown): void {
   registerMergeTools(adapters)
   // Step 18：注册 clock 手动触发工具（org_clock_check，root only，动态验证停滞/漂移通知用）。
   registerClockTools(adapters)
+  // Step 21：注册 org-init skill（runtime skill，只引导不执行）。
+  const skills = (ctx as { skills?: SkillRegistry }).skills
+  if (skills) registerInitSkill(skills)
   // Step 10：注册门禁（spec 门禁 + 命令/合入纪律门禁 + test-passed 检测）。
   bindGates(adapters)
   const host = ctx as { on?: unknown }
