@@ -1,9 +1,9 @@
 {
   "meta": {
-    "dshVersion": "0.2.2-rc.3",
-    "generatedAt": "2026-12-02",
-    "source": "cordis_inspect（host Service / Event / Tool 目录与精确契约）",
-    "purpose": "Step 2 契约基线：DSH 升级后重新 cordis_inspect 刷新本文件，跑 v1-v7.test.mjs 提前预警 API 变化。"
+    "dshVersion": "0.3.0-rc.4",
+    "generatedAt": "2026-12-19",
+    "source": "cordis_inspect（host Service / Event / Tool 目录）；0.3.0-rc.4 刷新",
+    "purpose": "Step 2 契约基线：DSH 升级后重新 cordis_inspect 刷新本文件，跑 v1-v7.test.mjs 提前预警 API 变化。已知差异：subagents.resolveName 对单 token 槽位名不再按名字解析（见 docs/06 Step 17）。"
   },
   "capabilities": {
     "crossSessionEventAppend": false,
@@ -24,19 +24,23 @@
         "waitForTreeWork",
         "namesOf",
         "registerProvider",
-        "getProvider"
+        "getProvider",
+        "capacityOf",
+        "selectModel",
+        "prompt",
+        "interruptByUser",
+        "selectModelByUser"
       ]
     },
     "tools": {
       "methods": [
         "register",
+        "include",
         "restrict",
         "get",
-        "executable",
-        "resolve",
-        "definitions",
-        "schemas",
-        "setExecutor",
+        "getAll",
+        "setRoot",
+        "setHosts",
         "execute",
         "guard",
         "checkGuards"
@@ -48,8 +52,11 @@
         "currentInitiator",
         "requireInitiator",
         "withInitiator",
+        "withoutInitiator",
+        "setFactory",
         "create",
         "resume",
+        "createFromData",
         "register",
         "enter",
         "announce",
@@ -63,10 +70,14 @@
         "register",
         "inspectCompositions",
         "list",
+        "remoteExportList",
         "resolve",
+        "readDocument",
         "mount",
         "composeFrom",
         "composedPreset",
+        "remoteComposedPreset",
+        "serviceFor",
         "recompose",
         "select",
         "acquireScope",
@@ -105,7 +116,7 @@
       "methods": ["resolveExecutable", "terminalEnvironment", "spawn", "spawnTerminal"]
     },
     "workingDirectory": {
-      "methods": ["get", "ensure", "set"]
+      "methods": ["defaultDirectory", "get", "host", "ensure", "set"]
     }
   },
   "events": {
