@@ -8,6 +8,7 @@ import { hasValidTestPassed } from '../merge/service.js'
 const TEST_COMMAND_PATTERNS: readonly RegExp[] = [
   /(?:^|[;&|\n])\s*(?:pnpm|npm|yarn|npx)\s+(?:run\s+)?test(?=\b|[:/])/i,
   /(?:^|[;&|\n])\s*node\s+--test/,
+  /\bnode\s+[^\s;|&]*\.(?:test|spec)\.[^\s;|&]*\b/i,
   /\bvitest\b/i,
   /\bjest\b/i,
   /\b(?:mocha|pytest)\b/i,

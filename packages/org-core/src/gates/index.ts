@@ -61,16 +61,23 @@ export function bindGates(adapters: Adapters, deps: GateDeps = {}): void {
     const name = (exec as { name?: unknown }).name
     const command = (exec as { arguments?: { command?: unknown } }).arguments?.command
     if (typeof name !== 'string' || typeof command !== 'string') return
-    if (!isTestCommand(name, command) || !isTestPassed(result)) return
+    const tc = isTestCommand(name, command)
+    const tp = isTestPassed(result)
     const agent = (exec as { agent?: { id?: string } }).agent
     const agentId = agent?.id
-    if (!agentId || !isExec(agentId)) return
+    const ie = agentId !== undefined && isExec(agentId)
+    if (!tc || !tp || !ie) {
+      // 诊断：跳过时打印哪个闸门失败 + 命令原文，便于定位 test-passed 未落盘的根因。
+      console.error('[org-core][test-passed] skip:', JSON.stringify({ name, command, tc, tp, agentId, isExec: ie }))
+      return
+    }
     void (async () => {
       try {
         const cwd = resolveProjectRoot(await adapters.workingDirectory.ensure(agent as { readonly id: string }))
         await recordTestPassed(cwd, agentId, taskStoreFor(cwd), new Date().toISOString())
-      } catch {
+      } catch (err) {
         // test-passed 是旁路标记，失败不阻塞。
+        console.error('[org-core][test-passed] record failed:', err)
       }
     })()
   })
