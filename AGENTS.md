@@ -11,7 +11,7 @@
 
 > **进度真相源 = `docs/06-开发进展.md`**。本文件或 README 里的进度描述可能滞后，一律以 06 为准。
 >
-> 最近进度快照（截至本文件最后更新）：**Step 1–16 已完成并验证，下一步是 Step 17（全链路联调，阶段四）**。
+> 最近进度快照（截至本文件最后更新）：**Step 1–17 已完成（全链路联调第一/二层 + DSH 0.3.0-rc.4 兼容性 + 静默验证），下一步是 Step 18（停滞/漂移通知落地，阶段四）**。
 
 ## 仓库规则
 
@@ -53,6 +53,7 @@
 6. **真实建树需「新开会话 + cwd 指向项目目录」**：`ensureRoster` 挂在 `agent/created` 事件上，已存在的旧会话不会再次触发。动态验证要用户配合新开会话（测试目录：`agent-org/demo-project`，gitignored）。
 7. **运行时安装的 link 包可能变 `absent`**：DSH 重启后，`install_bundle` 用本地目录 link 的包会失效（Config 状态 `absent`），需重新 `remove_bundle` + `install_bundle`。
 8. **bundle 分发走插件安装机制**：正式分发用 `install_bundle` 的 git URL（monorepo 需 `path:` 指向子包，如 `...agent-org.git#<commit>&path:packages/org-core`）或 npm registry，**不走手动 git clone**。框架走插件安装、项目走 git clone，两者分离。
+9. **Step 17 类动态验证必须「全新会话」，禁止 resume 旧会话**：DSH 重启后 resume 的 roster，`agents.get(rdId)` 拿不到 live agent（resumed 子代理不在 `ctx.agents` 注册表），`org_spawn_executor` 报「仅限 rd 或 root」。resume 场景是 Step 33（跨重启恢复）的范畴，Step 17 单会话闭环不覆盖它。
 
 ## 当前框架结构速览
 
@@ -60,5 +61,5 @@
   - `@local/org-presets`：纯 YAML bundle，声明通用 preset `org-agent`。
   - `@local/org-core`：Host 插件（adapter 收口 + roster 建树 + requests/tools 工具，后续加 projections/gates/clock/cost）。
   - `@local/org-client`：Client 插件（目前空壳，收件箱等界面 Step 34 起，阶段九~十四）。
-- `tests/contract/`：契约测试（`v1-v7.test.mjs`）+ 单测（`roster.test.mjs` + `smoke.test.mjs`）+ `fixtures/dsh-contract.json`（DSH API 契约基线，锁定 0.2.2-rc.3）。
+- `tests/contract/`：契约测试（`v1-v7.test.mjs` + 各模块单测）+ `fixtures/dsh-contract.json`（DSH API 契约基线，锁定 0.3.0-rc.4）。
 - 测试项目目录：`demo-project/`（gitignored，含 `org/layout.yml`，用于手动验证建树）。
