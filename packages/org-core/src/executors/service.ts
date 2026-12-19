@@ -7,6 +7,7 @@ import { generateId, requireString, type CallerContext } from '../shared/index.j
 import { SpecStore, TaskStore } from '../tasks/store.js'
 import { ensureSlot } from '../slots/index.js'
 import { COMMON_RULES } from '../roster/persona.js'
+import { getRosterHandle } from '../roster/handles.js'
 import type { SpecEvent, SpecRecord, TaskRecord } from '../tasks/types.js'
 import type { ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, SpawnExecutorArgs, SubmitSpecArgs } from './types.js'
 
@@ -25,7 +26,12 @@ type SubagentAdapter = Pick<Adapters, 'subagent' | 'agents' | 'permission'>
 async function resolveRdParent(adapters: SubagentAdapter, ctx: ExecutorContext): Promise<AgentRef | undefined> {
   if (ctx.callerSlot === 'rd') return ctx.callerAgent
   if (ctx.callerIsRoot) {
-    const rdId = await adapters.subagent.resolveName(ctx.callerAgent, 'rd', new AbortController().signal)
+    // DSH 0.3.0-rc.4 起 resolveName 对单 token 槽位名（'rd'）解析失效：resolveAgentPath 未命中时把名字
+    // 当 SessionId 原样返回，导致 agents.get('rd') 为 undefined。优先用本进程 spawn 句柄拿 rd 真实 id；
+    // 句柄缺失（DSH 重启）时回退 resolveName。
+    const handleId = getRosterHandle('rd')?.childId
+    const rdId =
+      handleId ?? (await adapters.subagent.resolveName(ctx.callerAgent, 'rd', new AbortController().signal))
     return adapters.agents.get(rdId) as AgentRef | undefined
   }
   return undefined
