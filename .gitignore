@@ -12,4 +12,5 @@ dist/
 .pnpm-store/
 .devshim/
 demo-project/
+demo-init/
 *.log
