@@ -112,10 +112,10 @@ async function notifySlot(adapters: Adapters, root: AgentRef, slotName: string, 
   })
 }
 
-async function notifyRoot(adapters: Adapters, root: AgentRef, message: string): Promise<void> {
-  await adapters.subagent.sendMessage(root, root.id, [{ type: 'text', text: message }], {
-    signal: new AbortController().signal,
-  })
+async function notifyRoot(_adapters: Adapters, _root: AgentRef, message: string): Promise<void> {
+  // 0.3.0-rc.4 不允许 sendMessage 给自己（root→root）；drift 提醒改为日志。
+  // boss 通过 org_clock_check 返回（drifted/driftMessage）或日志感知，不再依赖 self-message。
+  console.log(`[org-core][clock] ${message}`)
 }
 
 /** 执行一次停滞/静默/漂移检测（timer 与 org_clock_check 共用）。 */

@@ -1,7 +1,15 @@
 // clock 契约测试：整体执行状态投影 + 停滞/静默/漂移判定 + startClock 集成。
 import { test } from 'node:test'
 import assert from 'node:assert'
-import { startClock, computeExecutionState, decideStall, decideSilence, markSyncedLayout } from '../../packages/org-core/dist/clock/index.js'
+import {
+  startClock,
+  computeExecutionState,
+  decideStall,
+  decideSilence,
+  markSyncedLayout,
+  runClockCheck,
+  getClockState,
+} from '../../packages/org-core/dist/clock/index.js'
 
 const ROOT = { id: 'root' }
 
@@ -98,36 +106,36 @@ test('静默：全 idle 超阈值进静默；新事件退出后恢复检测', as
   clock.dispose()
 })
 
-test('drift：layout.yml 变化（快照不一致）→ 通知 root', async () => {
+test('drift：layout.yml 变化（快照不一致）→ drifted', async () => {
+  const root = { id: 'root-drift' }
   const t = { value: 0 }
   const a = makeAdapters(['idle'])
   markSyncedLayout('layout: A')
-  const clock = startClock(a, ROOT, '/p', {
+  const state = getClockState(root.id)
+  t.value = 200
+  const r = await runClockCheck(a, root, '/p', state, {
     ...makeDeps(t),
     readLayoutText: () => 'layout: B',
   })
 
-  t.value = 200
-  await a.state.interval()
-  assert.strictEqual(a.state.root.length, 1)
-  assert.match(a.state.root[0], /编制已变更/)
-  clock.dispose()
+  assert.strictEqual(r.drifted, true)
+  assert.match(r.driftMessage, /编制已变更/)
 })
 
-test('未确认草案（roster-proposed.yml）→ 通知 root', async () => {
+test('未确认草案（roster-proposed.yml）→ drifted', async () => {
+  const root = { id: 'root-proposal' }
   const t = { value: 0 }
   const a = makeAdapters(['idle'])
   markSyncedLayout('layout: A')
-  const clock = startClock(a, ROOT, '/p', {
+  const state = getClockState(root.id)
+  t.value = 200
+  const r = await runClockCheck(a, root, '/p', state, {
     ...makeDeps(t),
     hasProposal: () => true,
   })
 
-  t.value = 200
-  await a.state.interval()
-  assert.strictEqual(a.state.root.length, 1)
-  assert.match(a.state.root[0], /草案/)
-  clock.dispose()
+  assert.strictEqual(r.drifted, true)
+  assert.match(r.driftMessage, /草案/)
 })
 
 test('session/event 刷新活动时间，避免误报停滞', async () => {
