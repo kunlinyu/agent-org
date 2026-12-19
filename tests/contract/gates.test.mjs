@@ -209,3 +209,25 @@ test('recordTestPassed：给执行者当前任务写 test-passed 事件（幂等
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('recordTestPassed：打回（test-invalidated）后重跑测试能重新记录', async () => {
+  const dir = makeProject()
+  try {
+    const store = new TaskStore(dir)
+    writeTask(store, {
+      assignees: ['exec-1'],
+      status: 'doing',
+      events: [
+        { type: 'test-passed', at: NOW, by: 'exec-1' },
+        { type: 'test-invalidated', at: '2026-12-07T00:00:30.000Z', by: 'rd' },
+      ],
+    })
+
+    const r = await recordTestPassed(dir, 'exec-1', store, '2026-12-07T00:01:00.000Z')
+    assert.strictEqual(r, true, '打回后重跑测试应重新记录 test-passed')
+    const rec = store.read('task-1')
+    assert.strictEqual(rec.events.filter((e) => e.type === 'test-passed').length, 2, '应有两条 test-passed')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -3,6 +3,7 @@
 import { scanTaskRecords } from '../projections/scan.js'
 import { TaskStore } from '../tasks/store.js'
 import type { TaskEvent } from '../tasks/types.js'
+import { hasValidTestPassed } from '../merge/service.js'
 
 const TEST_COMMAND_PATTERNS: readonly RegExp[] = [
   /(?:^|[;&|\n])\s*(?:pnpm|npm|yarn|npx)\s+(?:run\s+)?test(?=\b|[:/])/i,
@@ -45,7 +46,8 @@ export async function recordTestPassed(
   return taskStore.transact<boolean>(() => {
     const current = taskStore.read(task.taskId)
     if (!current) return false
-    if (current.events.some((e) => e.type === 'test-passed')) return false
+    // 幂等只对「有效」test-passed 生效：打回（test-invalidated）后重跑测试应重新记录（决策 B）。
+    if (hasValidTestPassed(current.events)) return false
     const event: TaskEvent = { type: 'test-passed', at: now, by: agentId }
     taskStore.write({ ...current, updatedAt: now, events: [...current.events, event] })
     return true
