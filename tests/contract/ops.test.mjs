@@ -1,7 +1,7 @@
 // ops 契约测试：bootstrap、propose_roster（草案/apply）、status 只读、cost 占位、pause/resume。
 import { test } from 'node:test'
 import assert from 'node:assert'
-import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -68,7 +68,8 @@ function makeAdapters(descendants = DEFAULT_DESCENDANTS) {
       resolveMaxDepth: () => 3,
     },
     agents: {
-      get: (id) => ({ id }),
+      get: (id) => ({ id, status: 'idle' }),
+      statusOf: () => 'idle',
     },
   }
 }
@@ -173,9 +174,35 @@ test('status 只读返回树 + 任务统计，不写文件', async () => {
     const r = await status(ctx, makeAdapters())
     assert.strictEqual(r.ok, true)
     assert.ok(Array.isArray(r.data.tree), 'tree 应为数组')
+    assert.strictEqual(r.data.tree[0].status, 'idle', 'tree 节点应含 status')
+    assert.strictEqual(r.data.tree[0].task, undefined, '无任务时不应有 task 关联')
     assert.ok(typeof r.data.taskStats === 'object', 'taskStats 应为对象')
     // 不写事件：除 layout.yml 外无新文件。
     assert.ok(!existsSync(join(dir, 'org', 'status.json')), 'status 不应写文件')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('status 关联 per-agent 当前任务（AC-2）', async () => {
+  const dir = makeProject()
+  try {
+    bootstrap(makeCtx({ cwd: dir }), {})
+    writeFileSync(join(dir, 'tasks', 't-1.md'), [
+      '---',
+      'taskId: t-1',
+      'type: dev',
+      'goal: x',
+      'acceptanceCriteria: y',
+      'assignees:',
+      '  - s-rd',
+      'creator: hrd',
+      'status: doing',
+      '---',
+    ].join('\n'))
+    const r = await status(makeCtx({ cwd: dir }), makeAdapters())
+    const rd = r.data.tree.find((d) => d.path === 'rd')
+    assert.strictEqual(rd.task, 't-1', 'rd 节点应关联到任务 t-1')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

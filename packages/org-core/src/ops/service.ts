@@ -115,12 +115,27 @@ export async function proposeRoster(
   }
 }
 
-/** org_status：只读，返回树结构 + 任务统计，不写事件。 */
+/** org_status：只读，返回树结构（含 per-agent 状态 + 当前任务）+ 任务统计，不写事件。 */
 export async function status(ctx: OpsContext, adapters: SubagentAdapter): Promise<ServiceResult> {
   const root = adapters.subagent.rootOf(ctx.callerAgent)
   const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
-  const tree = descendants.map((d) => ({ path: d.path, id: d.id, depth: d.depth }))
   const { records } = scanTaskRecords(ctx.cwd)
+
+  // 当前执行者（assignees 最后一个）→ taskId 映射，支撑 AC-2「看到每个 agent 卡在哪条任务」。
+  const taskByAgent = new Map<string, string>()
+  for (const r of records) {
+    const a = r.assignees ?? []
+    if (a.length > 0) taskByAgent.set(a[a.length - 1], r.taskId)
+  }
+
+  const tree = descendants.map((d) => ({
+    path: d.path,
+    id: d.id,
+    depth: d.depth,
+    status: adapters.agents.statusOf(d.id) ?? 'unknown',
+    ...(taskByAgent.has(d.id) ? { task: taskByAgent.get(d.id) } : {}),
+  }))
+
   const statusCounts: Record<string, number> = {}
   for (const r of records) {
     const s = typeof r.status === 'string' ? r.status : 'unknown'
