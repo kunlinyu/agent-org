@@ -4,8 +4,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
+import { resolveMemberId } from '../adapter/subagent.js'
 import type { DescendantEntry } from '../roster/index.js'
-import { getRosterHandle } from '../roster/handles.js'
 import { computeExecutionState, decideSilence, decideStall, getSyncedLayout } from './state.js'
 
 /** 可注入依赖（测试用短间隔 / 假 now / 假 mtime）。 */
@@ -71,9 +71,9 @@ function defaultHasProposal(cwd: string): boolean {
 }
 
 async function notifySlot(adapters: Adapters, root: AgentRef, slotName: string, message: string): Promise<void> {
-  // DSH 0.3.0-rc.4 resolveName 对单 token 槽位名解析失效，优先用 spawn 句柄。
+  // 用 listDescendants 解析槽位（覆盖 resume 场景）；缺失时回退 resolveName。
   const id =
-    getRosterHandle(slotName)?.childId ??
+    (await resolveMemberId(adapters.subagent, root, slotName)) ??
     (await adapters.subagent.resolveName(root, slotName, new AbortController().signal))
   await adapters.subagent.sendMessage(root, id, [{ type: 'text', text: message }], {
     signal: new AbortController().signal,

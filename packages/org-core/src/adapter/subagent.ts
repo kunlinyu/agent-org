@@ -60,3 +60,22 @@ export function bindSubagent(ctx: unknown): SubagentAdapter {
     resolveMaxDepth: (configured) => s.resolveMaxDepth(configured),
   }
 }
+
+/**
+ * 按树内名字路径解析成员 SessionId（用 listDescendants）。
+ * 相比 resolveName：0.3.0-rc.4 的 resolveName 对单 token 槽位名解析失效；
+ * 相比 getRosterHandle：句柄只在 ensureRoster 新 spawn 时登记，DSH 重启后 roster 是 resume、句柄丢失。
+ * listDescendants 读持久化的 subagentCatalog，新 spawn / resume 两种场景都覆盖。
+ */
+export async function resolveMemberId(
+  subagent: SubagentAdapter,
+  root: AgentRef,
+  name: string,
+): Promise<string | undefined> {
+  try {
+    const descendants = (await subagent.listDescendants(root.id)) as unknown as { id: string; path?: string }[]
+    return descendants.find((d) => d.path === name)?.id
+  } catch {
+    return undefined
+  }
+}

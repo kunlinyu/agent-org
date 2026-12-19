@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
-import { getRosterHandle } from '../roster/handles.js'
+import { resolveMemberId } from '../adapter/subagent.js'
 
 /** 通知目标：老板（root）/ 槽位（按名字解析 session）/ 直接 session id。 */
 export type NotifyTarget =
@@ -40,8 +40,9 @@ export async function sendNotification(
       target.kind === 'root'
         ? sender.id
         : target.kind === 'slot'
-          ? // DSH 0.3.0-rc.4 resolveName 对单 token 槽位名解析失效，优先用 spawn 句柄。
-            (getRosterHandle(target.slot)?.childId ?? (await adapters.subagent.resolveName(sender, target.slot, signal)))
+          ? // 用 listDescendants 解析槽位（覆盖 resume 场景）；缺失时回退 resolveName。
+            ((await resolveMemberId(adapters.subagent, sender, target.slot)) ??
+              (await adapters.subagent.resolveName(sender, target.slot, signal)))
           : target.id
     await adapters.subagent.sendMessage(sender, id, [{ type: 'text', text: message }], { signal })
   } catch {
