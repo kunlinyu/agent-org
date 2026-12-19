@@ -122,6 +122,9 @@ test('测试命令与结果判定', () => {
   assert.ok(isTestCommand('pwsh', 'python -m unittest test_hello.py'))
   assert.ok(isTestCommand('pwsh', 'python3 -m pytest -q'))
   assert.ok(isTestCommand('pwsh', 'python tests/test_hello.py'))
+  assert.ok(isTestCommand('pwsh', '& "C:\\Users\\x\\node\\bin\\node.exe" --test smoke3.test.mjs; exit $LASTEXITCODE'))
+  assert.ok(isTestCommand('pwsh', 'node.exe --test smoke3.test.mjs'))
+  assert.ok(isTestCommand('pwsh', 'node smoke3.test.mjs'))
   assert.ok(!isTestCommand('bash', 'ls -la'))
   assert.ok(!isTestCommand('write', 'pnpm test'))
 
