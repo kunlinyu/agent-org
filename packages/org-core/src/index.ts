@@ -14,7 +14,7 @@ import { registerRequirementTools } from './requirements/index.js'
 import { registerTodoTools } from './todos/index.js'
 import { registerMergeTools } from './merge/index.js'
 import { bindGates } from './gates/index.js'
-import { startClock, markSyncedLayout, readLayoutText } from './clock/index.js'
+import { startClock, registerClockTools, markSyncedLayout, readLayoutText } from './clock/index.js'
 import { isOrgProject } from './shared/index.js'
 import type { AgentRef } from './adapter/types.js'
 
@@ -36,6 +36,8 @@ export function apply(ctx: unknown, _config: unknown): void {
   registerTodoTools(adapters)
   // Step 14：注册合入工具（rd 评审合入 / 打回）。
   registerMergeTools(adapters)
+  // Step 18：注册 clock 手动触发工具（org_clock_check，root only，动态验证停滞/漂移通知用）。
+  registerClockTools(adapters)
   // Step 10：注册门禁（spec 门禁 + 命令/合入纪律门禁 + test-passed 检测）。
   bindGates(adapters)
   const host = ctx as { on?: unknown }

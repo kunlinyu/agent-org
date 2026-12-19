@@ -1,4 +1,4 @@
-// clock：停滞/静默/编制漂移检测（timer）+ 会话活动实时触发（session/event）。
+// clock：停滞/静默/编制漂移检测（timer）+ 会话活动实时触发（session/event）+ org_clock_check 手动触发（调试/验证）。
 // 事件来源（Q2 A+B）：A=文件 mtime（org 单据最新写入，真相源/冷启动兜底）；B=session/event（实时刷新活动时间）。
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -6,6 +6,7 @@ import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { resolveMemberId } from '../adapter/subagent.js'
 import type { DescendantEntry } from '../roster/index.js'
+import { bindCallerContext, renderJson, type LocalToolDefinition } from '../shared/index.js'
 import { computeExecutionState, decideSilence, decideStall, getSyncedLayout } from './state.js'
 
 /** 可注入依赖（测试用短间隔 / 假 now / 假 mtime）。 */
@@ -22,6 +23,37 @@ export interface ClockDeps {
 
 export interface ClockHandle {
   dispose(): void
+}
+
+/** clock 运行态（每棵树一份，timer 与手动 tick 共享）。 */
+export interface ClockState {
+  lastActivityMs: number
+  silenced: boolean
+  lastStallNotifyMs: number
+  lastDriftNotifyMs: number
+}
+
+/** 单次检测结果（org_clock_check 回显 + 单测断言用）。 */
+export interface ClockCheckResult {
+  state: 'running' | 'paused' | 'silenced'
+  idleMs: number
+  drifted: boolean
+  driftMessage?: string
+  stalled: boolean
+  stallMessage?: string
+}
+
+/** 每棵树一份运行态（root.id 为键）。 */
+const clocks = new Map<string, ClockState>()
+
+/** 取（或初始化）某棵树的 clock 状态。 */
+export function getClockState(rootId: string): ClockState {
+  let s = clocks.get(rootId)
+  if (!s) {
+    s = { lastActivityMs: Date.now(), silenced: false, lastStallNotifyMs: 0, lastDriftNotifyMs: 0 }
+    clocks.set(rootId, s)
+  }
+  return s
 }
 
 /** 递归扫目录下最新 mtime（深度 2 以内，覆盖 org/requests、tasks 子目录 spec、reports 子目录汇报）。 */
@@ -86,60 +118,83 @@ async function notifyRoot(adapters: Adapters, root: AgentRef, message: string): 
   })
 }
 
-/** 启动一棵树的停滞/静默/漂移检测；返回 disposer。 */
-export function startClock(adapters: Adapters, root: AgentRef, cwd: string, deps: ClockDeps = {}): ClockHandle {
+/** 执行一次停滞/静默/漂移检测（timer 与 org_clock_check 共用）。 */
+export async function runClockCheck(
+  adapters: Adapters,
+  root: AgentRef,
+  cwd: string,
+  state: ClockState,
+  deps: ClockDeps = {},
+): Promise<ClockCheckResult> {
   const intervalMs = deps.intervalMs ?? 10 * 60 * 1000
   const thresholdMs = deps.thresholdMs ?? intervalMs
   const now = deps.now ?? Date.now
-  const scanLatestMtime = deps.scanLatestMtime ?? ((c) => defaultScanLatestMtime(c))
-  const readLayout = deps.readLayoutText ?? ((c) => defaultReadLayoutText(c))
-  const hasProposal = deps.hasProposal ?? ((c) => defaultHasProposal(c))
+  const scanLatestMtime = deps.scanLatestMtime ?? ((c: string) => defaultScanLatestMtime(c))
+  const readLayout = deps.readLayoutText ?? ((c: string) => defaultReadLayoutText(c))
+  const hasProposal = deps.hasProposal ?? ((c: string) => defaultHasProposal(c))
 
-  let lastActivityMs = now()
-  let silenced = false
-  let lastStallNotifyMs = 0
-  let lastDriftNotifyMs = 0
+  const fileMtime = scanLatestMtime(cwd)
+  const lastEventMs = Math.max(state.lastActivityMs, fileMtime)
+  const idleMs = now() - lastEventMs
+
+  const result: ClockCheckResult = { state: 'paused', idleMs, drifted: false, stalled: false }
+
+  // drift：layout.yml 变更但未 apply（快照不一致）、或存在未确认草案。
+  const currentLayout = readLayout(cwd)
+  const synced = getSyncedLayout()
+  const drifted = synced !== undefined && currentLayout !== undefined && currentLayout !== synced
+  if ((drifted || hasProposal(cwd)) && now() - state.lastDriftNotifyMs >= thresholdMs) {
+    result.drifted = true
+    result.driftMessage = drifted
+      ? '编制已变更但未生效（layout.yml 与已应用编制不一致），请确认是否 apply'
+      : '存在未确认的编制草案（roster-proposed.yml），请确认后 apply'
+    await notifyRoot(adapters, root, result.driftMessage)
+    state.lastDriftNotifyMs = now()
+  }
+
+  if (state.silenced) {
+    result.state = 'silenced'
+    return result
+  }
+
+  const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
+  const statuses = descendants.map((d) => adapters.agents.statusOf(d.id))
+  const execState = computeExecutionState(statuses)
+  result.state = execState
+
+  if (decideStall(execState, idleMs, thresholdMs)) {
+    if (now() - state.lastStallNotifyMs >= thresholdMs) {
+      result.stalled = true
+      result.stallMessage = `停滞提醒：有 agent 运行中但已 ${Math.round(idleMs / 60000)} 分钟无产出，请关注`
+      await notifySlot(adapters, root, 'pm', result.stallMessage)
+      state.lastStallNotifyMs = now()
+    }
+  } else if (decideSilence(execState, idleMs, thresholdMs)) {
+    state.silenced = true
+    result.state = 'silenced'
+  }
+
+  return result
+}
+
+/** 启动一棵树的停滞/静默/漂移检测；返回 disposer。 */
+export function startClock(adapters: Adapters, root: AgentRef, cwd: string, deps: ClockDeps = {}): ClockHandle {
+  const intervalMs = deps.intervalMs ?? 10 * 60 * 1000
+  const now = deps.now ?? Date.now
+  const state = getClockState(root.id)
+  state.lastActivityMs = now()
+  state.silenced = false
 
   // B：session/event 实时刷新「最近活动时间」，并退出静默。
   const offEvent = adapters.projection.onSessionEvent(() => {
-    lastActivityMs = now()
-    silenced = false
+    state.lastActivityMs = now()
+    state.silenced = false
   })
 
   // A + 检测：timer 周期检查。
   const offTimer = adapters.timer.interval(async () => {
     try {
-      const fileMtime = scanLatestMtime(cwd)
-      const lastEventMs = Math.max(lastActivityMs, fileMtime)
-      const idleMs = now() - lastEventMs
-
-      // drift：layout.yml 变更但未 apply（快照不一致）、或存在未确认草案。
-      const currentLayout = readLayout(cwd)
-      const synced = getSyncedLayout()
-      const drifted = synced !== undefined && currentLayout !== undefined && currentLayout !== synced
-      if ((drifted || hasProposal(cwd)) && now() - lastDriftNotifyMs >= thresholdMs) {
-        const msg = drifted
-          ? '编制已变更但未生效（layout.yml 与已应用编制不一致），请确认是否 apply'
-          : '存在未确认的编制草案（roster-proposed.yml），请确认后 apply'
-        await notifyRoot(adapters, root, msg)
-        lastDriftNotifyMs = now()
-      }
-
-      if (silenced) return // 静默中停检测（新事件会退出静默）。
-
-      const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
-      const statuses = descendants.map((d) => adapters.agents.statusOf(d.id))
-      const state = computeExecutionState(statuses)
-
-      if (decideStall(state, idleMs, thresholdMs)) {
-        if (now() - lastStallNotifyMs >= thresholdMs) {
-          const mins = Math.round(idleMs / 60000)
-          await notifySlot(adapters, root, 'pm', `停滞提醒：有 agent 运行中但已 ${mins} 分钟无产出，请关注`)
-          lastStallNotifyMs = now()
-        }
-      } else if (decideSilence(state, idleMs, thresholdMs)) {
-        silenced = true
-      }
+      await runClockCheck(adapters, root, cwd, state, deps)
     } catch {
       // 检测失败不抛出（timer 回调内静默）。
     }
@@ -149,8 +204,63 @@ export function startClock(adapters: Adapters, root: AgentRef, cwd: string, deps
     dispose() {
       offEvent()
       offTimer()
+      clocks.delete(root.id)
     },
   }
+}
+
+// ---- org_clock_check 工具（root only，手动触发一次检测，用于动态验证/调试）----
+
+const CLOCK_OUTPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    state: { type: 'string' },
+    idleMs: { type: 'number' },
+    drifted: { type: 'boolean' },
+    driftMessage: { type: 'string' },
+    stalled: { type: 'boolean' },
+    stallMessage: { type: 'string' },
+  },
+  required: ['state', 'idleMs', 'drifted', 'stalled'],
+} as const
+
+function definitionClockCheck(adapters: Adapters): LocalToolDefinition {
+  return {
+    name: 'org_clock_check',
+    description:
+      'Manually trigger one stall/silence/drift check now (root only). For debugging and verifying clock ' +
+      'notifications. Optional thresholdMs overrides the idle threshold (default 0 = force immediate verdict).',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        thresholdMs: { type: 'number', description: 'Optional idle threshold in ms; default 0.' },
+      },
+    },
+    output: { schema: CLOCK_OUTPUT_SCHEMA, render: renderJson },
+    async execute(args, exec) {
+      const ctx = await bindCallerContext(adapters, exec)
+      if (!ctx.callerIsRoot) throw new Error('org_clock_check 仅限 root')
+      const root = adapters.subagent.rootOf(ctx.callerAgent)
+      const state = getClockState(root.id)
+      const a = args as { thresholdMs?: number }
+      const thresholdMs = typeof a.thresholdMs === 'number' ? a.thresholdMs : 0
+      const r = await runClockCheck(adapters, root, ctx.cwd, state, { thresholdMs })
+      const message = r.drifted
+        ? (r.driftMessage ?? 'drift')
+        : r.stalled
+          ? (r.stallMessage ?? 'stall')
+          : r.state === 'silenced'
+            ? '静默中'
+            : '无异常'
+      return { ...r, message }
+    },
+  }
+}
+
+export function registerClockTools(adapters: Adapters): Array<() => void> {
+  return [adapters.hooks.registerTool(definitionClockCheck(adapters))]
 }
 
 export { computeExecutionState, decideSilence, decideStall, getSyncedLayout, markSyncedLayout, type ExecutionState } from './state.js'

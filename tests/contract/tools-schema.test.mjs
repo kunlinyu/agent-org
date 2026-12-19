@@ -9,6 +9,7 @@ import { registerOpsTools } from '../../packages/org-core/dist/ops/tools.js'
 import { registerRequirementTools } from '../../packages/org-core/dist/requirements/tools.js'
 import { registerTodoTools } from '../../packages/org-core/dist/todos/tools.js'
 import { registerMergeTools } from '../../packages/org-core/dist/merge/tools.js'
+import { registerClockTools } from '../../packages/org-core/dist/clock/index.js'
 
 const VALID_TYPES = ['object', 'array', 'string', 'number', 'integer', 'boolean', 'null']
 
@@ -49,6 +50,7 @@ const MODULES = [
   ['requirements', registerRequirementTools],
   ['todos', registerTodoTools],
   ['merge', registerMergeTools],
+  ['clock', registerClockTools],
 ]
 
 for (const [name, fn] of MODULES) {
