@@ -221,8 +221,9 @@ const CLOCK_OUTPUT_SCHEMA = {
     driftMessage: { type: 'string' },
     stalled: { type: 'boolean' },
     stallMessage: { type: 'string' },
+    message: { type: 'string' },
   },
-  required: ['state', 'idleMs', 'drifted', 'stalled'],
+  required: ['state', 'idleMs', 'drifted', 'stalled', 'message'],
 } as const
 
 function definitionClockCheck(adapters: Adapters): LocalToolDefinition {
