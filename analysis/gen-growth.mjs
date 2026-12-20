@@ -1,5 +1,5 @@
-// analysis/gen-growth.mjs —— 按 commit 历史统计 JavaScript / JSON / Markdown 三类文件的累计净行数，
-// 生成 analysis/code-growth.html（三条增长曲线，横轴 = commit 序号，并标注需求/设计/Step 阶段）。
+// analysis/gen-growth.mjs —— 按 commit 历史统计业务代码 / 单元测试 / JSON / Markdown 四类文件的累计净行数，
+// 生成 analysis/code-growth.html（四条增长曲线，横轴 = commit 序号，并标注需求/设计/Step 阶段）。
 // 本目录（analysis/）本身不参与统计，保证脚本与报告不虚增任何一类。
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
@@ -11,7 +11,8 @@ const OUT = join(ROOT, 'analysis', 'code-growth.html')
 const EXCLUDED_DIR = 'analysis/' // 本目录（脚本 + 输出）不参与统计
 
 const SERIES = [
-  { key: 'js', label: 'JavaScript（.ts / .js / .mjs）', color: '#1f77b4' },
+  { key: 'js', label: '业务代码（.ts / .js / .mjs）', color: '#1f77b4' },
+  { key: 'test', label: '单元测试（tests/，含契约）', color: '#9467bd' },
   { key: 'md', label: 'Markdown（.md）', color: '#2ca02c' },
   { key: 'json', label: 'JSON（.json）', color: '#ff7f0e' },
 ]
@@ -50,6 +51,7 @@ const PHASES = [
 
 function categorize(path) {
   const p = path.toLowerCase()
+  if (p.startsWith('tests/')) return 'test' // 单元测试目录整体（含契约 .mjs + fixture .json）
   if (p.endsWith('.ts') || p.endsWith('.js') || p.endsWith('.mjs')) return 'js'
   if (p.endsWith('.json')) return 'json'
   if (p.endsWith('.md')) return 'md'
@@ -68,7 +70,7 @@ let seq = 0
 for (const line of log.split('\n')) {
   if (line.startsWith('@@') && line.length > 2) {
     if (cur) all.push(cur)
-    cur = { hash: line.slice(2).trim(), fullIdx: seq++, add: { js: 0, json: 0, md: 0 }, del: { js: 0, json: 0, md: 0 } }
+    cur = { hash: line.slice(2).trim(), fullIdx: seq++, add: { js: 0, test: 0, json: 0, md: 0 }, del: { js: 0, test: 0, json: 0, md: 0 } }
     continue
   }
   if (!cur) continue
@@ -86,13 +88,13 @@ if (cur) all.push(cur)
 
 // 只保留「对三类文件有实际改动」的 commit：跳过纯 analysis/、纯 .yml/.yaml 等不影响曲线的提交，
 // 使横轴 commit 序号 N 不随本脚本/报告自身的提交而漂移（图表可复现、幂等）。
-const relevant = all.filter((c) => c.add.js + c.del.js + c.add.json + c.del.json + c.add.md + c.del.md > 0)
+const relevant = all.filter((c) => c.add.js + c.del.js + c.add.test + c.del.test + c.add.json + c.del.json + c.add.md + c.del.md > 0)
 
 const N = relevant.length
-const totals = { js: 0, json: 0, md: 0 }
-const cum = { js: [], json: [], md: [] }
+const totals = { js: 0, test: 0, json: 0, md: 0 }
+const cum = { js: [], test: [], json: [], md: [] }
 for (const c of relevant) {
-  for (const key of ['js', 'json', 'md']) {
+  for (const key of ['js', 'test', 'json', 'md']) {
     totals[key] += c.add[key] - c.del[key]
     cum[key].push(totals[key])
   }
@@ -107,7 +109,8 @@ for (const ph of PHASES) {
 }
 
 // 文本统计
-console.log(`JavaScript（.ts/.js/.mjs）: ${totals.js} 行`)
+console.log(`业务代码（.ts/.js/.mjs）: ${totals.js} 行`)
+console.log(`单元测试（tests/）: ${totals.test} 行`)
 console.log(`JSON（.json）: ${totals.json} 行`)
 console.log(`Markdown（.md）: ${totals.md} 行`)
 console.log(`commit 数: ${N}`)
@@ -128,7 +131,7 @@ function nice(v) {
   for (const m of [1, 2, 2.5, 5, 10]) if (v <= m * p) return m * p
   return 10 * p
 }
-const yMax = Math.max(nice(Math.max(totals.js, totals.json, totals.md)), 10)
+const yMax = Math.max(nice(Math.max(totals.js, totals.test, totals.json, totals.md)), 10)
 
 const X = (i) => L + (N > 1 ? (pw * i) / (N - 1) : pw / 2)
 const Y = (v) => T + ph - (ph * v) / yMax
@@ -156,7 +159,7 @@ for (const m of phaseMarks) {
     `<line x1="${x.toFixed(1)}" y1="${T}" x2="${x.toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="#d8dce1" stroke-width="1" stroke-dasharray="4 4"/>`,
   )
 }
-// 三条累计曲线
+// 四条累计曲线
 for (const s of SERIES) {
   const pts = cum[s.key].map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')
   svg.push(`<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round"/>`)
@@ -216,7 +219,7 @@ const html = `<!doctype html>
 </head>
 <body>
   <h1>agent-org 代码增长曲线</h1>
-  <div class="sub">按 commit 序号（0 ~ ${N - 1}，仅含对三类文件有改动的 commit，旧 → 新）统计累计净行数（新增 − 删除）。analysis/ 目录本身不参与统计。</div>
+  <div class="sub">按 commit 序号（0 ~ ${N - 1}，仅含对统计文件有改动的 commit，旧 → 新）统计累计净行数（新增 − 删除）。analysis/ 目录本身不参与统计。</div>
   <div class="legend">${legendItems}</div>
   ${svg.join('')}
   <div class="note">说明：净行数 = 新增 − 删除，重构 commit（去重）会使曲线下凹，格式化 commit（长行拆行）会使行数虚增；阶段划分（需求分析 / 设计 / S1–S33）为依据 git 历史人工标注的近似边界。由 analysis/gen-growth.mjs 生成。</div>
