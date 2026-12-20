@@ -28,8 +28,24 @@ export function bindTokenMeter(ctx: unknown): TokenMeterAdapter | undefined {
   return {
     usageOf: (session) => {
       try {
-        const state = sp?.stateOf?.(session, 'tokenUsage') as { totals?: TokenUsageBuckets } | undefined
-        return state?.totals
+        // tokenUsage 投影 totals 的真实字段是 uncachedInputTokens（见 dsh-token-meter TokenUsageProjection），
+        // 此处映射到 inputTokens 并兜底 0，避免字段名不匹配产生 undefined → NaN。
+        const state = sp?.stateOf?.(session, 'tokenUsage') as {
+          totals?: {
+            uncachedInputTokens?: number
+            outputTokens?: number
+            cacheReadTokens?: number
+            cacheWriteTokens?: number
+          }
+        } | undefined
+        const t = state?.totals
+        if (t === undefined) return undefined
+        return {
+          inputTokens: t.uncachedInputTokens ?? 0,
+          outputTokens: t.outputTokens ?? 0,
+          cacheReadTokens: t.cacheReadTokens ?? 0,
+          cacheWriteTokens: t.cacheWriteTokens ?? 0,
+        }
       } catch {
         return undefined
       }
