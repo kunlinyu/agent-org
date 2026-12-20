@@ -113,12 +113,12 @@ function definitionStatus(adapters: Adapters): LocalToolDefinition {
 function definitionCostReport(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_cost_report',
-    description: 'Read-only cost report (placeholder; full estimation lands in Step 11). Only hr or root.',
+    description: 'Read-only cost report: estimated hours + token metering (per agent/model) + balance check. Only hr or root.',
     parameters: EMPTY_PARAMS,
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(_args, exec) {
       const ctx = await buildContext(adapters, exec)
-      return toToolResult(costReport(ctx, {}))
+      return toToolResult(await costReport(ctx, adapters))
     },
   }
 }

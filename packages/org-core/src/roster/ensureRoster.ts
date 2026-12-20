@@ -7,6 +7,7 @@ import { Layout, Slot, MAX_DEPTH, ROOT_SLOT, topoSorted, slotPath, validateLayou
 import { registerRosterHandle } from './handles.js'
 import { COMMON_RULES, ROLE_DUTIES, identityPrompt } from './persona.js'
 import { composePrompt, readGlobal, readPathSlices, readRole, ruleDirs } from '../rules/index.js'
+import { modelOf, tierOf } from '../model/tiers.js'
 
 /** listDescendants 返回条目的最小形状（运行时为 DSH 的 SubagentDescendantListEntry）。 */
 export interface DescendantEntry {
@@ -89,6 +90,7 @@ export async function ensureRoster(
       label: slot.id,
       name: slot.id,
       agentPreset: 'org-agent',
+      agentOptions: { model: modelOf(tierOf(slot.id)) },
       maxDepth: MAX_DEPTH,
       parent,
       provider: 'spawn',

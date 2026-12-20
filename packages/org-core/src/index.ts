@@ -21,7 +21,7 @@ import { registerRuleTools } from './rules/tools.js'
 import type { AgentRef } from './adapter/types.js'
 
 /** 声明 org-core 依赖的 Host Service（Cordis 依赖注入）。 */
-export const inject = ['subagents', 'timer', 'storageDomain', 'tools', 'sessions', 'workingDirectory', 'agents', 'permissionPresets', 'skills']
+export const inject = ['subagents', 'timer', 'storageDomain', 'tools', 'sessions', 'workingDirectory', 'agents', 'permissionPresets', 'skills', 'tokenMeter', 'sessionProjections']
 
 export function apply(ctx: unknown, _config: unknown): void {
   const adapters: Adapters = bindAdapters(ctx)

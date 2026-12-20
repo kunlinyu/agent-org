@@ -7,7 +7,8 @@ import { ensureRoster, loadLayout, validateLayout, type DescendantEntry, type La
 import { getRosterHandle } from '../roster/handles.js'
 import { scanTaskRecords } from '../projections/scan.js'
 import { markSyncedLayout, readLayoutText } from '../clock/index.js'
-import { computeCostReport } from '../cost/index.js'
+import { computeCostReport, type AgentTokenUsage } from '../cost/index.js'
+import { modelOf, tierOf } from '../model/tiers.js'
 import { bootstrapProject, isBootstrapped, readLayout, readProposal, writeLayout, writeProposal } from './store.js'
 import { expandTemplate, TEAM_REPO_DIR, type ExpandResult } from '../templates/index.js'
 import type {
@@ -23,7 +24,7 @@ import type {
 /** 工具调用上下文。 */
 export type OpsContext = CallerContext
 
-type SubagentAdapter = Pick<Adapters, 'subagent' | 'agents'>
+type SubagentAdapter = Pick<Adapters, 'subagent' | 'agents' | 'tokenMeter' | 'sessions'>
 
 /** 固定回显编制草案。 */
 function renderProposal(add: readonly Slot[], remove: readonly string[], reason?: string): string {
@@ -209,12 +210,34 @@ export async function status(ctx: OpsContext, adapters: SubagentAdapter): Promis
   }
 }
 
-/** org_cost_report：估算层成本（求和任务工时 + 非账单标注）；计量/余额/参考价留 Step 17。 */
-export function costReport(ctx: OpsContext, _args: CostReportArgs): ServiceResult {
+/** org_cost_report：工时估算 + token 计量（按 agent/模型）+ 余额校验（§10.2）。 */
+export async function costReport(ctx: OpsContext, adapters: SubagentAdapter): Promise<ServiceResult> {
   if (!ctx.callerIsRoot && ctx.callerSlot !== 'hr') {
     return { ok: false, error: 'org_cost_report 仅限 HR 或 root' }
   }
-  return { ok: true, data: computeCostReport(ctx.cwd) }
+  // 采集每个 agent 的累计 token 用量（tokenMeter 不可用则降级为纯工时估算）。
+  const usages: AgentTokenUsage[] = []
+  if (adapters.tokenMeter !== undefined) {
+    const root = adapters.subagent.rootOf(ctx.callerAgent)
+    const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
+    for (const d of descendants) {
+      const session = adapters.sessions.get(d.id)
+      if (!session) continue
+      const buckets = adapters.tokenMeter.usageOf(session)
+      if (buckets === undefined) continue
+      const slotId = (d.path ?? '').split('/').pop() ?? d.id
+      usages.push({
+        sessionId: d.id,
+        slotId,
+        model: modelOf(tierOf(slotId)),
+        inputTokens: buckets.inputTokens,
+        outputTokens: buckets.outputTokens,
+        cacheReadTokens: buckets.cacheReadTokens,
+        cacheWriteTokens: buckets.cacheWriteTokens,
+      })
+    }
+  }
+  return { ok: true, data: computeCostReport(ctx.cwd, usages) }
 }
 
 /** 向全树常驻 agent 投递一条 steer 消息，返回送达数量。 */

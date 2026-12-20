@@ -39,6 +39,7 @@ function definitionSpawnExecutor(adapters: Adapters): LocalToolDefinition {
       additionalProperties: false,
       properties: {
         name: { type: 'string', description: 'Optional executor instance name; defaults to exec-<timestamp>.' },
+        model: { type: 'string', description: 'Optional upgrade tier (flash/pro/max); default flash. Upgrade only raises, never lowers (§10.1).' },
       },
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },

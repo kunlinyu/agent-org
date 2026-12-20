@@ -11,6 +11,7 @@ import { bindWorkingDirectory, type WorkingDirectoryAdapter } from './workingDir
 import { bindSessions, type SessionsAdapter } from './sessions.js'
 import { bindAgents, type AgentsAdapter } from './agents.js'
 import { bindPermission, type PermissionAdapter } from './permission.js'
+import { bindTokenMeter, type TokenMeterAdapter } from './tokenMeter.js'
 
 export interface Adapters {
   readonly subagent: SubagentAdapter
@@ -22,6 +23,8 @@ export interface Adapters {
   readonly sessions: SessionsAdapter
   readonly agents: AgentsAdapter
   readonly permission: PermissionAdapter
+  /** tokenMeter 不存在时（profile 未装）为 undefined。 */
+  readonly tokenMeter?: TokenMeterAdapter
 }
 
 export function bindAdapters(ctx: unknown): Adapters {
@@ -35,6 +38,7 @@ export function bindAdapters(ctx: unknown): Adapters {
     sessions: bindSessions(ctx),
     agents: bindAgents(ctx),
     permission: bindPermission(ctx),
+    tokenMeter: bindTokenMeter(ctx),
   }
 }
 
@@ -47,4 +51,5 @@ export type { WorkingDirectoryAdapter } from './workingDirectory.js'
 export type { SessionsAdapter, SessionRef, SessionHeaderRef } from './sessions.js'
 export type { AgentsAdapter } from './agents.js'
 export type { PermissionAdapter } from './permission.js'
+export type { TokenMeterAdapter, TokenUsageBuckets } from './tokenMeter.js'
 export type { SessionId, MessageId, AgentRef } from './types.js'

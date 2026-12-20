@@ -5,6 +5,8 @@
 export interface SpawnExecutorArgs {
   /** 可选实例名；默认 exec-<时间戳>。 */
   name?: string
+  /** 上提档位（flash / pro / max）；默认 flash。上提仅可上调（§10.1）。 */
+  model?: string
 }
 
 /** org_release_executor 入参（从任务 assignees 找执行者 session id）。 */

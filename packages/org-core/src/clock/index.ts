@@ -6,8 +6,9 @@ import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { resolveMemberId } from '../adapter/subagent.js'
 import type { DescendantEntry } from '../roster/index.js'
-import { bindCallerContext, renderJson, type LocalToolDefinition } from '../shared/index.js'
+import { bindCallerContext, commitWorktree, renderJson, type LocalToolDefinition } from '../shared/index.js'
 import { computeExecutionState, decideSilence, decideStall, getSyncedLayout } from './state.js'
+import { contextRatio, decideContextRestart } from '../model/context.js'
 
 /** 可注入依赖（测试用短间隔 / 假 now / 假 mtime）。 */
 export interface ClockDeps {
@@ -41,6 +42,8 @@ export interface ClockCheckResult {
   driftMessage?: string
   stalled: boolean
   stallMessage?: string
+  contextOverflow?: boolean
+  contextMessage?: string
 }
 
 /** 每棵树一份运行态（root.id 为键）。 */
@@ -174,6 +177,26 @@ export async function runClockCheck(
     result.state = 'silenced'
   }
 
+  // 上下文占用检测（§10.2）：常驻决策者（跳过执行者）上下文占用 ≥ 50% → 落库 + 通知。
+  // 自动 dispose/spawn 重启留 Step 33（跨重启恢复）；本步做「检测 + 落库 + 通知」。
+  if (adapters.tokenMeter !== undefined) {
+    for (const d of descendants) {
+      const slotId = (d.path ?? '').split('/').pop() ?? ''
+      if (slotId.startsWith('exec-')) continue
+      const session = adapters.sessions.get(d.id)
+      if (!session) continue
+      const cp = adapters.tokenMeter.contextPressure(session)
+      const ratio = contextRatio(cp.pressureTokens, cp.contextWindow)
+      if (decideContextRestart(ratio)) {
+        commitWorktree(cwd, 'org: 决策者上下文落库')
+        result.contextOverflow = true
+        result.contextMessage = `决策者「${slotId}」上下文占用 ${Math.round((ratio ?? 0) * 100)}%（≥50%），已落库，建议重启`
+        await notifyRoot(adapters, root, result.contextMessage)
+        break
+      }
+    }
+  }
+
   return result
 }
 
@@ -221,6 +244,8 @@ const CLOCK_OUTPUT_SCHEMA = {
     driftMessage: { type: 'string' },
     stalled: { type: 'boolean' },
     stallMessage: { type: 'string' },
+    contextOverflow: { type: 'boolean' },
+    contextMessage: { type: 'string' },
     message: { type: 'string' },
   },
   required: ['state', 'idleMs', 'drifted', 'stalled', 'message'],
@@ -248,13 +273,15 @@ function definitionClockCheck(adapters: Adapters): LocalToolDefinition {
       const a = args as { thresholdMs?: number }
       const thresholdMs = typeof a.thresholdMs === 'number' ? a.thresholdMs : 0
       const r = await runClockCheck(adapters, root, ctx.cwd, state, { thresholdMs })
-      const message = r.drifted
-        ? (r.driftMessage ?? 'drift')
-        : r.stalled
-          ? (r.stallMessage ?? 'stall')
-          : r.state === 'silenced'
-            ? '静默中'
-            : '无异常'
+      const message = r.contextOverflow
+        ? (r.contextMessage ?? '上下文溢出')
+        : r.drifted
+          ? (r.driftMessage ?? 'drift')
+          : r.stalled
+            ? (r.stallMessage ?? 'stall')
+            : r.state === 'silenced'
+              ? '静默中'
+              : '无异常'
       return { ...r, message }
     },
   }

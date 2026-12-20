@@ -1,3 +1,12 @@
-# 参考价（估算用，非账单）。模型 token 计量 + 余额校验留 Step 27。
-# 结构占位：按模型/档位维护单价，手动维护。
-models: {}
+# 参考价（估算用，非账单）。元 / 百万 token，手动维护。
+# budget：预算（元），可选；缺省则不校验余额。
+# prices：模型 id → { input, output } 单价。
+budget: 1000
+currency: CNY
+prices:
+  deepseek-flash:
+    input: 0.28
+    output: 0.42
+  deepseek-v4-pro:
+    input: 0.55
+    output: 2.19

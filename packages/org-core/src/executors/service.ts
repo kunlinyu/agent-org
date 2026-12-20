@@ -8,6 +8,7 @@ import { SpecStore, TaskStore } from '../tasks/store.js'
 import { ensureSlot } from '../slots/index.js'
 import { COMMON_RULES, EXECUTOR_FLOW, executorIdentityPrompt } from '../roster/persona.js'
 import { composePrompt, readGlobal, readPathSlices, ruleDirs } from '../rules/index.js'
+import { checkUpgrade, modelOf, parseTier, tierOf, type Tier } from '../model/tiers.js'
 import type { SpecEvent, SpecRecord, TaskRecord } from '../tasks/types.js'
 import type { ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, SpawnExecutorArgs, SubmitSpecArgs } from './types.js'
 
@@ -63,6 +64,19 @@ export async function spawnExecutor(
     return { ok: false, error: `执行者实例名非法: "${name}"` }
   }
 
+  // 模型分档（§10.1）：执行者默认 flash；args.model 上提（仅可上调，不得下调）。
+  const baseTier = tierOf('exec')
+  let tier: Tier = baseTier
+  if (args?.model !== undefined) {
+    const requested = parseTier(args.model)
+    if (requested === undefined) {
+      return { ok: false, error: `model 必须是 flash / pro / max 之一，收到 "${String(args.model)}"` }
+    }
+    const upgradeError = checkUpgrade(baseTier, requested)
+    if (upgradeError !== undefined) return { ok: false, error: upgradeError }
+    tier = requested
+  }
+
   // 规范文件（团队规范仓库 + 项目仓库）为权威；缺失时回退内置 seed。
   const dirs = ruleDirs(ctx.cwd)
   const global = readGlobal(dirs) || COMMON_RULES.join('\n')
@@ -82,6 +96,7 @@ export async function spawnExecutor(
     name,
     cwd: slotCwd,
     agentPreset: 'org-agent',
+    agentOptions: { model: modelOf(tier) },
     maxDepth: 3,
     parent,
     provider: 'spawn',

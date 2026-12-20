@@ -8,6 +8,8 @@ export interface SubagentSpawnSpec {
   readonly name?: string
   readonly cwd?: string
   readonly agentPreset?: string
+  /** 子代理模型选择（覆盖继承父模型的默认）；Step 26 模型分档用。 */
+  readonly agentOptions?: { readonly provider?: string; readonly model?: string; readonly reasoningEffort?: string }
   readonly maxDepth?: number
   readonly parent: AgentRef
   readonly provider?: string

@@ -208,15 +208,15 @@ test('status 关联 per-agent 当前任务（AC-2）', async () => {
   }
 })
 
-test('cost_report 仅 hr/root，返回估算值并标注非账单', () => {
+test('cost_report 仅 hr/root，返回估算值并标注非账单', async () => {
   const dir = makeProject()
   try {
-    const r = costReport(makeCtx({ cwd: dir }), {})
+    const r = await costReport(makeCtx({ cwd: dir }), makeAdapters())
     assert.strictEqual(r.ok, true)
     assert.strictEqual(r.data.implemented, true)
     assert.strictEqual(r.data.estimatedMinutes, 0)
     assert.match(r.data.note, /非账单/)
-    const denied = costReport(makeCtx({ cwd: dir, callerIsRoot: false, callerSlot: 'rd' }), {})
+    const denied = await costReport(makeCtx({ cwd: dir, callerIsRoot: false, callerSlot: 'rd' }), makeAdapters())
     assert.strictEqual(denied.ok, false)
     assert.match(denied.error, /仅限 HR 或 root/)
   } finally {
