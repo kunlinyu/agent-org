@@ -18,6 +18,7 @@ import { startClock, registerClockTools, markSyncedLayout, readLayoutText } from
 import { isOrgProject } from './shared/index.js'
 import { registerInitSkill, type SkillRegistry } from './init/skill.js'
 import { registerRuleTools } from './rules/tools.js'
+import { registerDiscussionTools } from './discussion/tools.js'
 import type { AgentRef } from './adapter/types.js'
 
 /** 声明 org-core 依赖的 Host Service（Cordis 依赖注入）。 */
@@ -45,6 +46,8 @@ export function apply(ctx: unknown, _config: unknown): void {
   if (skills) registerInitSkill(skills)
   // Step 25：注册规则卡片 + 沉淀放行工具。
   registerRuleTools(adapters)
+  // Step 30：注册深谈 fork 工具（org_consult）。
+  registerDiscussionTools(adapters)
   // Step 10：注册门禁（spec 门禁 + 命令/合入纪律门禁 + test-passed 检测）。
   bindGates(adapters)
   const host = ctx as { on?: unknown }
