@@ -17,6 +17,9 @@ export interface RuleDirs {
 /** 规则切片文件名（每个目录一个，约定 index.md）。 */
 export const PATH_RULE_FILE = 'index.md'
 
+/** 规则卡片文件名（CNS-5：一行一条，带编号/作用域/日期/来源）。 */
+export const CARDS_FILE = 'cards.md'
+
 /**
  * 解析团队规范仓库的绝对路径：读 org/tools.yml 的 teamRepo（相对路径），缺失/解析失败回退 <cwd>/team-repo/。
  */
@@ -58,6 +61,9 @@ export function readGlobal(dirs: RuleDirs): string {
   for (const base of [dirs.teamRepo, dirs.projectRepo]) {
     const text = readRuleFile(join(base, 'rules', 'global.md'))
     if (text !== undefined) parts.push(text)
+    // 规则卡片一并注入（团队 + 项目），让「写卡片 → 生效」闭环（AC-4）。
+    const cards = readRuleFile(join(base, 'rules', CARDS_FILE))
+    if (cards !== undefined) parts.push(cards)
   }
   return parts.join('\n\n')
 }

@@ -17,6 +17,7 @@ import { bindGates } from './gates/index.js'
 import { startClock, registerClockTools, markSyncedLayout, readLayoutText } from './clock/index.js'
 import { isOrgProject } from './shared/index.js'
 import { registerInitSkill, type SkillRegistry } from './init/skill.js'
+import { registerRuleTools } from './rules/tools.js'
 import type { AgentRef } from './adapter/types.js'
 
 /** 声明 org-core 依赖的 Host Service（Cordis 依赖注入）。 */
@@ -42,6 +43,8 @@ export function apply(ctx: unknown, _config: unknown): void {
   // Step 21：注册 org-init skill（runtime skill，只引导不执行）。
   const skills = (ctx as { skills?: SkillRegistry }).skills
   if (skills) registerInitSkill(skills)
+  // Step 25：注册规则卡片 + 沉淀放行工具。
+  registerRuleTools(adapters)
   // Step 10：注册门禁（spec 门禁 + 命令/合入纪律门禁 + test-passed 检测）。
   bindGates(adapters)
   const host = ctx as { on?: unknown }
