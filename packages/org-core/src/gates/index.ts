@@ -10,8 +10,20 @@ import { TaskStore } from '../tasks/store.js'
 import { decideDangerousCommand, decideMergeDiscipline } from './command.js'
 import { decideSpecGate, isWriteTool, scanSpecStatusByAuthor } from './spec.js'
 import { isTestCommand, isTestPassed, recordTestPassed } from './test-passed.js'
+import { decideSourceReadGate, extractReadPath, isReadTool, sourceRoot } from './source-read.js'
 
 const taskStoreFor = makeStoreCache((cwd: string) => new TaskStore(cwd))
+
+/** 判断调用者是否为规范检察员（compliance）：root 非 compliance；子代理按 namesOf 的槽位名判断。 */
+async function isComplianceCaller(adapters: Adapters, agent: { readonly id: string }): Promise<boolean> {
+  const session = adapters.sessions.get(agent.id)
+  if (!session || session.header.origin !== 'subagent') return false
+  try {
+    return adapters.subagent.namesOf(agent).self.split('/').pop() === 'compliance'
+  } catch {
+    return false
+  }
+}
 
 /** 依赖注入点（测试注入 isExecutor，生产默认用 executors/service 的真实句柄）。 */
 export interface GateDeps {
@@ -36,6 +48,27 @@ export function bindGates(adapters: Adapters, deps: GateDeps = {}): void {
       return next() // fail-open：拿不到 cwd 不拦，避免误伤。
     }
     const reason = decideSpecGate(true, scanSpecStatusByAuthor(cwd, agentId))
+    if (reason !== undefined) return { kind: 'deny', reason }
+    return next()
+  })
+
+  // 源码读门禁：除规范检察员（compliance）外，禁止读 org-core 源码（read/glob/grep）。
+  adapters.hooks.onPreExecute(async (exec, next) => {
+    const name = (exec as { name?: unknown }).name
+    if (typeof name !== 'string' || !isReadTool(name)) return next()
+    const agent = (exec as { agent?: { id?: string } }).agent
+    if (!agent?.id) return next()
+    const caller = { id: agent.id }
+    if (await isComplianceCaller(adapters, caller)) return next()
+    const path = extractReadPath(name, (exec as { arguments?: unknown }).arguments)
+    if (path === undefined) return next()
+    let cwd: string
+    try {
+      cwd = await adapters.workingDirectory.ensure(caller)
+    } catch {
+      return next() // fail-open：拿不到 cwd 不拦，避免误伤。
+    }
+    const reason = decideSourceReadGate(false, path, cwd, sourceRoot())
     if (reason !== undefined) return { kind: 'deny', reason }
     return next()
   })
