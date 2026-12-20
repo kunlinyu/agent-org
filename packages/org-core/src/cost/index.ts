@@ -82,14 +82,17 @@ export function computeCostReport(cwd: string, usages: AgentTokenUsage[] = []): 
     tokenCost += estimateTokenCost(u, prices)
   }
   const budget = prices?.budget
-  const balance = budget === undefined ? undefined : Math.max(0, budget - tokenCost)
+  const roundedTokenCost = Math.round(tokenCost * 100) / 100
+  const balance = budget === undefined
+    ? undefined
+    : Math.round(Math.max(0, budget - roundedTokenCost) * 100) / 100
   return {
     implemented: true,
     estimatedMinutes: cost.estimatedMinutes,
     estimatedHours: cost.estimatedHours,
     estimatedTaskCount: cost.estimatedTaskCount,
     totalTokens,
-    tokenCost: Math.round(tokenCost * 100) / 100,
+    tokenCost: roundedTokenCost,
     currency,
     ...(budget !== undefined ? { budget } : {}),
     ...(balance !== undefined ? { balance } : {}),
