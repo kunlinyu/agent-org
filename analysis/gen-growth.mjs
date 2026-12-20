@@ -211,7 +211,7 @@ const html = `<!doctype html>
   h1 { font-size: 22px; margin: 0 0 6px; }
   .sub { color: #5a6472; font-size: 13px; margin-bottom: 16px; line-height: 1.6; }
   .legend { font-size: 14px; color: #33404f; margin-bottom: 12px; }
-  .legend .item { display: inline-block; margin-right: 26px; }
+  .legend .item { display: block; margin-bottom: 6px; }
   .legend i { display: inline-block; width: 14px; height: 10px; margin-right: 6px; vertical-align: middle; }
   svg { width: 100%; height: auto; display: block; }
   .note { color: #8a94a0; font-size: 12px; margin-top: 14px; line-height: 1.6; }
