@@ -48,15 +48,20 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_request_user',
     description:
-      'Raise one decision request to the boss (org inbox). Use only for matters that will set precedent for ' +
-      'future decisions of the same kind; everything else reports to your direct supervisor instead. ' +
-      'One request asks exactly one question. Non-reversible requests are forced blocking.',
+      'Unified delivery to the boss (org inbox): raise a decision request OR deliver a notice the boss must see ' +
+      '(report summary, cost, audit). One request asks exactly one question; leave options empty for a pure notice ' +
+      '(the boss acknowledges with an empty answer = "知道了" or asks a follow-up). ' +
+      'Non-reversible requests are forced blocking.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
         summary: { type: 'string', description: 'One-line conclusion of the matter.' },
-        options: { type: 'array', items: { type: 'string' }, description: 'Choices the boss can select among.' },
+        options: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Choices the boss can select among. Empty = a pure notice (no decision needed).',
+        },
         recommendation: { type: 'string', description: 'Your recommended choice.' },
         reversible: { type: 'boolean', description: 'Whether the decision is reversible; defaults to true.' },
         blocking: { type: 'boolean', description: 'Whether it blocks your work; defaults to false.' },
@@ -86,7 +91,8 @@ function definitionAnswer(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_answer',
     description:
-      'Answer a pending decision request by its requestId. Only the boss (root) may answer. ' +
+      'Answer a pending delivery by its requestId. Only the boss (root) may answer. An empty answer acknowledges ' +
+      'a notice ("知道了"). ' +
       'Answering an already-settled request returns its current state without rewriting history.',
     parameters: {
       type: 'object',

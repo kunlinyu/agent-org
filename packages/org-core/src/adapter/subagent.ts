@@ -15,6 +15,8 @@ export interface SubagentSpawnSpec {
   readonly provider?: string
   readonly delivery?: 'parent' | 'caller'
   readonly signal?: unknown
+  /** 冷恢复：在「保留身份」下启动已存在的本地子代理（Step 33 跨重启恢复）。 */
+  readonly childId?: SessionId
 }
 
 export interface SubagentHandle {

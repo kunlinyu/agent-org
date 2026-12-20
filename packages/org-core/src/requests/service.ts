@@ -86,7 +86,10 @@ export async function answerRequest(
   args: AnswerArgs,
 ): Promise<ServiceResult> {
   const requestId = requireString(args?.requestId, 'requestId')
-  const answer = requireString(args?.answer, 'answer')
+  const answerRaw = args?.answer
+  if (typeof answerRaw !== 'string') throw new Error('answer 必须是字符串')
+  // 空回答 = 「知道了」（投递型 ack，Step 31）：统一为显式文本，幂等与事件保持一致。
+  const answer = answerRaw.trim() === '' ? '知道了' : answerRaw.trim()
   if (!ctx.callerIsRoot) {
     return { ok: false, requestId, error: 'org_answer 仅限老板（root）调用' }
   }

@@ -11,6 +11,7 @@ import { composePrompt, readGlobal, readPathSlices, ruleDirs } from '../rules/in
 import { checkUpgrade, modelOf, parseTier, tierOf, type Tier } from '../model/tiers.js'
 import type { SpecEvent, SpecRecord, TaskRecord } from '../tasks/types.js'
 import type { ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, SpawnExecutorArgs, SubmitSpecArgs } from './types.js'
+import { coldResume } from '../roster/restore.js'
 
 /** 执行者槽位上限（§4.5 执行者 ×3）。 */
 export const MAX_EXECUTORS = 3
@@ -22,6 +23,18 @@ const executorHandles = new Map<string, SubagentHandle>()
 export type ExecutorContext = CallerContext
 
 type SubagentAdapter = Pick<Adapters, 'subagent' | 'agents' | 'permission'>
+
+/** 执行者初始 prompt（spawn 与冷恢复共用）。 */
+function executorPrompt(cwd: string): string {
+  const dirs = ruleDirs(cwd)
+  const global = readGlobal(dirs) || COMMON_RULES.join('\n')
+  return composePrompt({
+    identity: executorIdentityPrompt(),
+    global,
+    role: EXECUTOR_FLOW.join('\n'),
+    paths: readPathSlices(dirs, ''),
+  })
+}
 
 /** 解析 spawn 执行者的 parent（rd 的 live agent）。 */
 async function resolveRdParent(adapters: SubagentAdapter, ctx: ExecutorContext): Promise<AgentRef | undefined> {
@@ -77,16 +90,7 @@ export async function spawnExecutor(
     tier = requested
   }
 
-  // 规范文件（团队规范仓库 + 项目仓库）为权威；缺失时回退内置 seed。
-  const dirs = ruleDirs(ctx.cwd)
-  const global = readGlobal(dirs) || COMMON_RULES.join('\n')
-  const prompt = composePrompt({
-    identity: executorIdentityPrompt(),
-    global,
-    role: EXECUTOR_FLOW.join('\n'),
-    // 执行者 spawn 时尚未认领任务，无任务子目录信息，仅匹配根级路径切片。
-    paths: readPathSlices(dirs, ''),
-  })
+  const prompt = executorPrompt(ctx.cwd)
 
   // Step 15：执行者 cwd 指向独立槽位目录（clone），改动不串槽。
   const slotCwd = (deps.ensureSlot ?? ensureSlot)(ctx.cwd, name)
@@ -138,11 +142,17 @@ export async function releaseExecutor(
         await handle.dispose()
         executorHandles.delete(sessionId)
         released.push(sessionId)
-      } else {
-        // 句柄不在（重启丢失等）：退化为打断。
-        adapters.subagent.interrupt(sessionId, { kind: 'ancestor', agent: ctx.callerAgent })
-        released.push(sessionId)
+        continue
       }
+      // 句柄不在（重启丢失等）：Step 33 先冷恢复再 dispose；失败退化为打断。
+      const parent = ctx.callerSlot === 'rd' ? ctx.callerAgent : await resolveRdParent(adapters, ctx)
+      const resumed = parent ? await coldResume(adapters, parent, sessionId, executorPrompt(ctx.cwd)) : undefined
+      if (resumed) {
+        await resumed.dispose()
+      } else {
+        adapters.subagent.interrupt(sessionId, { kind: 'ancestor', agent: ctx.callerAgent })
+      }
+      released.push(sessionId)
     }
 
     const releasedEvent = { type: 'released' as const, at: ctx.now(), by: ctx.callerSlot }

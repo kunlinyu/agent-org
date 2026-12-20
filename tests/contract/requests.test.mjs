@@ -242,3 +242,23 @@ test('requestUser 写入 cost 字段，负数被拒', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('空回答归一化为「知道了」（投递型 ack，options 空）', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const requester = makeCtx({ cwd: dir })
+    const boss = makeCtx({ cwd: dir, callerId: 'session-root', callerIsRoot: true, callerSlot: 'hrd' })
+    // options 空 = 纯知悉投递（报告/成本/审计摘要）。
+    const created = await requestUser(requester, store, { summary: '本周成本：工时 120 分钟' })
+    assert.strictEqual(created.ok, true)
+    assert.deepStrictEqual(store.read(created.requestId).options, [])
+
+    const a = await answerRequest(boss, store, { requestId: created.requestId, answer: '' })
+    assert.strictEqual(a.ok, true)
+    assert.strictEqual(a.status, 'answered')
+    assert.strictEqual(store.read(created.requestId).events[1].answer, '知道了')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
