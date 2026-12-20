@@ -35,7 +35,6 @@ test('rd 创建任务写 tasks/<id>/task.md（creator=rd、status=todo、created
       goal: '实现 X',
       acceptanceCriteria: '可运行',
       subdirs: ['src/a'],
-      dependencies: ['task-0'],
     })
     assert.strictEqual(r.ok, true)
     const rec = store.read('task-1')

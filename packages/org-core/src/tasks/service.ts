@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { generateId, optionalString, optionalStringArray, requireString, type CallerContext } from '../shared/index.js'
 import { REQUIREMENTS_DIR } from '../requirements/store.js'
 import { ReportStore, TaskStore } from './store.js'
+import { danglingDeps, unmetDeps, wouldCycle } from './deps.js'
 import type {
   AssignTaskArgs,
   ReportArgs,
@@ -51,6 +52,16 @@ function createTask(ctx: TaskContext, store: TaskStore, taskId: string, args: As
   if (reqId !== undefined && !existsSync(join(ctx.cwd, REQUIREMENTS_DIR, `${reqId}.md`))) {
     return { ok: false, taskId, error: `reqId ${reqId} 对应的需求单不存在（${REQUIREMENTS_DIR}/${reqId}.md）` }
   }
+  const dependencies = optionalStringArray(args?.dependencies, 'dependencies') ?? []
+  // 拆分门禁 1：防悬空依赖。
+  const dangling = danglingDeps(store, dependencies)
+  if (dangling.length > 0) {
+    return { ok: false, taskId, error: `依赖任务不存在：${dangling.join(', ')}` }
+  }
+  // 拆分门禁 2：防循环依赖。
+  if (wouldCycle(store, taskId, dependencies)) {
+    return { ok: false, taskId, error: '依赖声明形成循环，禁止' }
+  }
   const now = ctx.now()
   const createdEvent: TaskEvent = { type: 'created', at: now, by: ctx.callerSlot, creator: ctx.callerSlot }
   const record: TaskRecord = {
@@ -60,7 +71,7 @@ function createTask(ctx: TaskContext, store: TaskStore, taskId: string, args: As
     goal,
     acceptanceCriteria,
     subdirs: optionalStringArray(args?.subdirs, 'subdirs') ?? [],
-    dependencies: optionalStringArray(args?.dependencies, 'dependencies') ?? [],
+    dependencies,
     consensusRules: optionalStringArray(args?.consensusRules, 'consensusRules') ?? [],
     specSnippets: optionalStringArray(args?.specSnippets, 'specSnippets') ?? [],
     summary: optionalString(args?.summary, 'summary') ?? '',
@@ -96,6 +107,10 @@ function updateAssignment(ctx: TaskContext, store: TaskStore, taskId: string, ar
   // 排期（milestone）→ 仅 pm / root。
   if (args?.milestone !== undefined && !ctx.callerIsRoot && ctx.callerSlot !== 'pm') {
     return { ok: false, taskId, error: '排期（milestone）仅限项目经理或 root' }
+  }
+  // DEV-2：工时只由执行者给；改派/排期不是执行者设工时。
+  if (args?.estimateMinutes !== undefined) {
+    return { ok: false, taskId, error: '工时（estimateMinutes）只由执行者给（DEV-2），改派/排期不得设' }
   }
 
   const now = ctx.now()
@@ -139,9 +154,20 @@ export async function updateTask(ctx: TaskContext, store: TaskStore, args: Updat
     if (status !== undefined && typeof status !== 'string') {
       return { ok: false, taskId, error: 'status 必须是字符串' }
     }
+    // 开工门禁：todo → doing 时，依赖必须全部 done。
+    if (status === 'doing') {
+      const unmet = unmetDeps(store, record.dependencies)
+      if (unmet.length > 0) {
+        return { ok: false, taskId, error: `依赖未完成，不能开始：${unmet.join(', ')}` }
+      }
+    }
     const estimateMinutes = args?.estimateMinutes
     if (estimateMinutes !== undefined && (typeof estimateMinutes !== 'number' || estimateMinutes < 0)) {
       return { ok: false, taskId, error: 'estimateMinutes 必须是非负数字' }
+    }
+    // DEV-2：工时只由执行者给。
+    if (estimateMinutes !== undefined && !isAssignee) {
+      return { ok: false, taskId, error: '工时（estimateMinutes）只由执行者给（DEV-2）' }
     }
 
     const now = ctx.now()
