@@ -14,7 +14,9 @@ export function bindAgents(ctx: unknown): AgentsAdapter {
     get: (id) => a.get(id),
     statusOf: (id) => {
       const agent = a.get(id) as { status?: 'idle' | 'running' } | undefined
-      return agent?.status
+      if (!agent) return undefined
+      // DSH 空闲时 agent.status 缺失（只有 running 才显式赋值）；归一化为 'idle' 表示「空闲」。
+      return agent.status ?? 'idle'
     },
   }
 }
