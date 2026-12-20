@@ -9,7 +9,6 @@ import { COMMON_RULES, ROLE_DUTIES, identityPrompt } from './persona.js'
 import { composePrompt, readGlobal, readPathSlices, readRole, ruleDirs } from '../rules/index.js'
 import { modelOf, tierOf } from '../model/tiers.js'
 import { restoreRoster } from './restore.js'
-import { writeRosterState } from './state.js'
 
 /** listDescendants 返回条目的最小形状（运行时为 DSH 的 SubagentDescendantListEntry）。 */
 export interface DescendantEntry {
@@ -61,7 +60,7 @@ export async function ensureRoster(
 
   // Step 33：restart 后先冷恢复已存在的常驻角色（resumed 成员重新 live、拿回 dispose 句柄），
   // 使后续 spawn 缺失槽位时 parent 可解析、spawn 执行者时 rd 可解析。
-  await restoreRoster(adapters, root, layout, cwd, (slot) => rolePrompt(slot, cwd))
+  await restoreRoster(adapters, root, layout, (slot) => rolePrompt(slot, cwd))
 
   const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
   const byPath = new Map<string, DescendantEntry>()
@@ -108,9 +107,6 @@ export async function ensureRoster(
     roster[slot.id] = handle.childId
     spawned.push(slot.id)
   }
-
-  // Step 33：持久化 slot→sessionId 映射，供下次重启冷恢复。
-  writeRosterState(cwd, roster)
 
   return { spawned, roster, errors }
 }

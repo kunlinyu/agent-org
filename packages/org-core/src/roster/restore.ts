@@ -8,8 +8,13 @@ import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import type { SubagentHandle } from '../adapter/subagent.js'
 import { registerRosterHandle } from './handles.js'
-import { MAX_DEPTH, ROOT_SLOT, topoSorted, type Layout, type Slot } from './layout.js'
-import { readRosterState } from './state.js'
+import { MAX_DEPTH, ROOT_SLOT, slotPath, topoSorted, type Layout, type Slot } from './layout.js'
+
+/** listDescendants 返回条目的最小形状（catalog 持久化，resume 场景仍可读）。 */
+interface DescendantEntry {
+  readonly id: string
+  readonly path?: string
+}
 
 /** 冷恢复单个本地子代理；失败（已 live / 无权限 / 容量满）静默返回 undefined。 */
 export async function coldResume(
@@ -37,22 +42,29 @@ export async function coldResume(
 
 /**
  * 拓扑序冷恢复常驻角色（parent 先于 child），重新登记 roster 句柄。返回实际恢复数量。
- * 已 live 的成员跳过；state 缺失的槽位（尚未 spawn 过）跳过。
+ * 输入 = listDescendants 的 path→id（读持久化 catalog，resume 场景仍可见）；已 live 的成员跳过；
+ * 树中不存在的槽位（尚未 spawn）跳过。
  */
 export async function restoreRoster(
   adapters: Pick<Adapters, 'subagent' | 'agents'>,
   root: AgentRef,
   layout: Layout,
-  cwd: string,
   promptFor: (slot: Slot) => string,
 ): Promise<number> {
-  const state = readRosterState(cwd)
+  const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
+  const byPath = new Map<string, string>()
+  for (const d of descendants) {
+    if (d.path) byPath.set(d.path, d.id)
+  }
+
   let restored = 0
   for (const slot of topoSorted(layout)) {
-    const childId = state[slot.id]
+    const path = slotPath(slot, layout)
+    const childId = byPath.get(path)
     if (!childId) continue
     if (adapters.agents.get(childId)) continue
-    const parentId = slot.parent === ROOT_SLOT ? root.id : state[slot.parent]
+    const parentPath = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : undefined
+    const parentId = parentPath === undefined ? root.id : byPath.get(parentPath)
     if (!parentId) continue
     const parent = adapters.agents.get(parentId) as AgentRef | undefined
     if (!parent) continue
