@@ -30,7 +30,7 @@ function makeAdapter(existing = []) {
 
 test('空树 spawn 全部 8 个常驻角色，且指定 org-agent preset', async () => {
   const a = makeAdapter()
-  const r = await ensureRoster(a, ROOT, DEFAULT_LAYOUT)
+  const r = await ensureRoster(a, ROOT, DEFAULT_LAYOUT, '/nonexistent-cwd')
   assert.deepStrictEqual(r.errors, [])
   assert.strictEqual(r.spawned.length, 8)
   assert.strictEqual(Object.keys(r.roster).length, 8)
@@ -51,7 +51,7 @@ test('幂等：已存在的角色不重复 spawn，映射回填', async () => {
     { id: 's-tester', path: 'rd/tester', parentId: 's-rd', depth: 2 },
   ]
   const a = makeAdapter(existing)
-  const r = await ensureRoster(a, ROOT, DEFAULT_LAYOUT)
+  const r = await ensureRoster(a, ROOT, DEFAULT_LAYOUT, '/nonexistent-cwd')
   assert.strictEqual(r.spawned.length, 0)
   assert.strictEqual(Object.keys(r.roster).length, 8)
   assert.strictEqual(r.roster.rd, 's-rd')
@@ -78,7 +78,7 @@ test('validateLayout 拦截重名 / 超深度 / parent 不存在', () => {
 test('校验失败时 ensureRoster 不 spawn', async () => {
   const bad = { version: 1, slots: [{ id: 'rd', role: 'a', parent: 'ghost', depth: 1, resident: true }] }
   const a = makeAdapter()
-  const r = await ensureRoster(a, ROOT, bad)
+  const r = await ensureRoster(a, ROOT, bad, '/nonexistent-cwd')
   assert.ok(r.errors.length > 0)
   assert.strictEqual(a.spawnLog.length, 0)
 })

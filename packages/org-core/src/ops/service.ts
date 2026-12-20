@@ -87,7 +87,7 @@ export async function bootstrap(
   const loaded = loadLayout(ctx.cwd)
   if (loaded.ok) {
     const root = adapters.subagent.rootOf(ctx.callerAgent)
-    const roster = await ensureRoster(adapters, root, loaded.layout)
+    const roster = await ensureRoster(adapters, root, loaded.layout, ctx.cwd)
     if (roster.errors.length > 0) {
       spawnNote = `；建树被拦截：${roster.errors.join('; ')}`
     } else if (roster.spawned.length > 0) {
@@ -152,7 +152,7 @@ export async function proposeRoster(
 
   const root = adapters.subagent.rootOf(ctx.callerAgent)
   // 增：立即 spawn 缺失槽位（幂等）。
-  const roster = await ensureRoster(adapters, root, newLayout)
+  const roster = await ensureRoster(adapters, root, newLayout, ctx.cwd)
   // 删：优雅 drain——先 interrupt 停止当前 turn，再 dispose 真正销毁（Step 16，不瞬间杀）。
   const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
   const released: string[] = []

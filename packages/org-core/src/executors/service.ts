@@ -6,7 +6,8 @@ import { resolveMemberId, type SubagentHandle } from '../adapter/subagent.js'
 import { generateId, requireString, type CallerContext } from '../shared/index.js'
 import { SpecStore, TaskStore } from '../tasks/store.js'
 import { ensureSlot } from '../slots/index.js'
-import { COMMON_RULES } from '../roster/persona.js'
+import { COMMON_RULES, EXECUTOR_FLOW, executorIdentityPrompt } from '../roster/persona.js'
+import { composePrompt, readGlobal, readPathSlices, ruleDirs } from '../rules/index.js'
 import type { SpecEvent, SpecRecord, TaskRecord } from '../tasks/types.js'
 import type { ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, SpawnExecutorArgs, SubmitSpecArgs } from './types.js'
 
@@ -62,15 +63,16 @@ export async function spawnExecutor(
     return { ok: false, error: `执行者实例名非法: "${name}"` }
   }
 
-  const prompt = [
-    '你是执行者（executor），agent-org 单人开发组织的一员。',
-    '你的直系上级是研发总监 rd，只有 rd 能派活或打断你。',
-    '流程：认领任务并提交 spec（org_submit_spec）→ rd 批准后写码 → 自测（跑测试命令 exit 0）→ 推 feature/<taskId> 分支 → 请求 rd 评审合入。',
-    '自测通过（测试命令 exit=0）后 test-passed 由系统自动记录，不要手动用 org_update_task 写 test-passed。',
-    '合入由 rd 用 org_merge 完成，不要自己合入主干。',
-    '任务结束（合入并 merge-confirmed）后由 rd 释放你。',
-    ...COMMON_RULES,
-  ].join('\n')
+  // 规范文件（团队规范仓库 + 项目仓库）为权威；缺失时回退内置 seed。
+  const dirs = ruleDirs(ctx.cwd)
+  const global = readGlobal(dirs) || COMMON_RULES.join('\n')
+  const prompt = composePrompt({
+    identity: executorIdentityPrompt(),
+    global,
+    role: EXECUTOR_FLOW.join('\n'),
+    // 执行者 spawn 时尚未认领任务，无任务子目录信息，仅匹配根级路径切片。
+    paths: readPathSlices(dirs, ''),
+  })
 
   // Step 15：执行者 cwd 指向独立槽位目录（clone），改动不串槽。
   const slotCwd = (deps.ensureSlot ?? ensureSlot)(ctx.cwd, name)

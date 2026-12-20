@@ -5,7 +5,8 @@ import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { Layout, Slot, MAX_DEPTH, ROOT_SLOT, topoSorted, slotPath, validateLayout } from './layout.js'
 import { registerRosterHandle } from './handles.js'
-import { COMMON_RULES, ROLE_DUTIES } from './persona.js'
+import { COMMON_RULES, ROLE_DUTIES, identityPrompt } from './persona.js'
+import { composePrompt, readGlobal, readPathSlices, readRole, ruleDirs } from '../rules/index.js'
 
 /** listDescendants 返回条目的最小形状（运行时为 DSH 的 SubagentDescendantListEntry）。 */
 export interface DescendantEntry {
@@ -24,14 +25,14 @@ export interface RosterResult {
   readonly errors: readonly string[]
 }
 
-function rolePrompt(slot: Slot): string {
-  const duty = ROLE_DUTIES[slot.id] ?? `${slot.role}：按职责工作，通过 org_* 工具与组织协作。`
-  return [
-    `你是 ${slot.role}（槽位 ${slot.id}），agent-org 单人开发组织的一员。`,
-    '你有一个直系上级，只有上级能派活或打断你。',
-    duty,
-    ...COMMON_RULES,
-  ].join('\n')
+function rolePrompt(slot: Slot, cwd: string): string {
+  const dirs = ruleDirs(cwd)
+  // 规范文件（团队规范仓库 + 项目仓库）为权威；缺失时回退内置 seed。
+  const global = readGlobal(dirs) || COMMON_RULES.join('\n')
+  const role = readRole(dirs, slot.id) || ROLE_DUTIES[slot.id] || `${slot.role}：按职责工作，通过 org_* 工具与组织协作。`
+  // 常驻角色 cwd = 项目根，仅匹配根级路径切片。
+  const paths = readPathSlices(dirs, '')
+  return composePrompt({ identity: identityPrompt(slot), global, role, paths })
 }
 
 /** 解析 spawn 某个 slot 时 parent 的 SessionId。 */
@@ -48,6 +49,7 @@ export async function ensureRoster(
   adapters: Pick<Adapters, 'subagent' | 'agents'>,
   root: AgentRef,
   layout: Layout,
+  cwd: string,
 ): Promise<RosterResult> {
   const errors = validateLayout(layout)
   if (errors.length > 0) {
@@ -83,7 +85,7 @@ export async function ensureRoster(
       continue
     }
     const handle = await adapters.subagent.startActivation({
-      prompt: [{ type: 'text', text: rolePrompt(slot) }],
+      prompt: [{ type: 'text', text: rolePrompt(slot, cwd) }],
       label: slot.id,
       name: slot.id,
       agentPreset: 'org-agent',

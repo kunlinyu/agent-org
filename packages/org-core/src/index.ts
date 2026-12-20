@@ -53,7 +53,7 @@ export function apply(ctx: unknown, _config: unknown): void {
         console.error('[org-core] layout.yml 无效，跳过建树:', loaded.error)
         return
       }
-      const result = await ensureRoster(adapters, root, loaded.layout)
+      const result = await ensureRoster(adapters, root, loaded.layout, cwd)
       if (result.errors.length > 0) {
         console.error('[org-core] ensureRoster 被拦截:', result.errors.join('; '))
         return
