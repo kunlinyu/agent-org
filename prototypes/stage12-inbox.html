@@ -9,7 +9,7 @@
   h1 { font-size: 20px; }
   h2 { font-size: 15px; margin-top: 26px; border-bottom: 1px solid #000; padding-bottom: 4px; }
   .note { font-size: 12px; color: #555; margin: 4px 0 8px; }
-  .mailbox { display: flex; border: 1px solid #000; min-height: 360px; }
+  .mailbox { display: flex; border: 1px solid #000; min-height: 400px; }
   .thread-list { width: 40%; border-right: 1px solid #000; }
   .thread { padding: 8px 12px; border-bottom: 1px solid #ccc; }
   .thread.unread { font-weight: bold; background: #eee; }
@@ -24,19 +24,25 @@
   .field { margin-bottom: 6px; }
   .field .k { color: #555; font-size: 12px; }
   .chip { display: inline-block; border: 1px solid #000; padding: 0 6px; font-size: 12px; margin-right: 6px; }
-  .chip.hl { background: #000; color: #fff; }
   .events { border-top: 1px dashed #000; margin-top: 10px; padding-top: 8px; font-size: 12px; color: #555; }
-  .reply { border-top: 1px solid #000; padding: 10px 16px; }
+  .reply { border-top: 1px solid #000; padding: 12px 16px; }
+  .reply .hint { font-size: 12px; color: #555; margin-bottom: 6px; }
+  .option { border: 1px solid #000; padding: 8px 12px; margin-bottom: 6px; }
+  .option.hl { background: #000; color: #fff; }
+  .option .label { font-weight: bold; }
+  .option .rec { font-size: 12px; opacity: .8; }
+  .reply-bar { margin-top: 8px; }
   .btn { display: inline-block; border: 1px solid #000; padding: 3px 12px; font-size: 13px; margin-right: 6px; }
   .btn.hl { background: #000; color: #fff; }
-  .input { display: inline-block; border: 1px solid #000; padding: 4px 10px; width: 40%; color: #aaa; font-size: 13px; }
+  .input { display: inline-block; border: 1px solid #000; padding: 4px 10px; width: 45%; color: #aaa; font-size: 13px; }
+  .extra { font-size: 12px; color: #555; margin-top: 6px; }
   .empty { border: 1px dashed #000; padding: 24px; text-align: center; color: #555; margin-bottom: 8px; }
 </style>
 </head>
 <body>
 
 <h1>阶段十二 · Tab 3 收件箱 原型</h1>
-<p class="note">黑白静态，无交互。邮箱式三段：左线程列表 → 右正文 + 回复区。●=未读（加粗）、○=已读。数据为真实样例。</p>
+<p class="note">黑白静态，无交互。邮箱式三段：左线程列表 → 右正文 + 回复区。●=未读（加粗）、○=已读。选项为卡片式（仿 ask_user_question）。数据为真实样例。</p>
 
 <h2>1. 完整界面</h2>
 <div class="mailbox">
@@ -44,7 +50,7 @@
     <div class="thread unread">
       <span class="dot unread"></span><span class="slot">rd</span>
       <span class="sum">生产主干可否强推</span>
-      <span class="wait">3 天 · 不可逆 · ¥500</span>
+      <span class="wait">3 天 · 不可逆</span>
     </div>
     <div class="thread">
       <span class="dot read"></span><span class="slot">pm</span>
@@ -60,19 +66,20 @@
   <div class="detail">
     <div class="detail-body">
       <div class="field"><span class="k">结论</span><br>生产主干可否强推</div>
-      <div class="field"><span class="k">选项</span><br>A 允许强推 · B 先走 feature 分支 · C 再评估</div>
-      <div class="field"><span class="k">建议</span><br><span class="chip hl">B 先走 feature 分支</span></div>
-      <div class="field">
-        <span class="chip">不可逆</span><span class="chip">阻塞</span><span class="chip">花费 ¥500</span>
-      </div>
+      <div class="field"><span class="chip">不可逆</span><span class="chip">阻塞</span></div>
       <div class="field"><span class="k">来源</span> rd · 2026-12-10 09:00</div>
       <div class="events">── events 时间线 ──<br>request →（待回复）</div>
     </div>
     <div class="reply">
-      <span class="btn">A</span><span class="btn hl">B</span><span class="btn">C</span>
-      <span class="input">自定义回复…</span>
-      <span class="btn">提交</span>
-      <span style="color:#555;font-size:12px;margin-left:8px">追问 · 深谈 · 合并</span>
+      <div class="hint">选择一个选项，或自定义回复：</div>
+      <div class="option"><span class="label">允许强推</span></div>
+      <div class="option hl"><span class="label">先走 feature 分支</span> <span class="rec">（建议）</span></div>
+      <div class="option"><span class="label">再评估</span></div>
+      <div class="reply-bar">
+        <span class="input">自定义回复…</span>
+        <span class="btn hl">提交</span>
+      </div>
+      <div class="extra">追问 · 深谈 · 合并</div>
     </div>
   </div>
 </div>
