@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>阶段十一 · Tab 2 看板 原型（黑白）</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.6; color: #000; background: #fff; margin: 32px; max-width: 720px; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 15px; margin-top: 26px; border-bottom: 1px solid #000; padding-bottom: 4px; }
+  .note { font-size: 12px; color: #555; margin: 4px 0 8px; }
+  .toolbar { border: 1px solid #000; padding: 6px 12px; font-size: 13px; display: flex; justify-content: space-between; }
+  .chip { display: inline-block; border: 1px solid #000; padding: 0 6px; font-size: 12px; margin-left: 6px; }
+  .chip.solid { background: #000; color: #fff; }
+  .row { display: flex; align-items: center; padding: 4px 0; border-bottom: 1px solid #ccc; }
+  .id { font-weight: bold; min-width: 7em; }
+  .title { flex: 1; }
+  .meta { font-size: 12px; color: #555; padding: 1px 0 4px 7em; }
+  .timeline { border: 1px solid #000; padding: 12px; font-size: 13px; }
+  .tl-node { display: inline-block; }
+  .tl-line { display: inline-block; width: 3em; border-top: 1px solid #000; vertical-align: middle; margin: 0 4px; }
+  .tl-done { font-weight: bold; }
+  .tl-doing { font-weight: bold; background: #000; color: #fff; padding: 0 6px; }
+  .tl-todo { color: #555; }
+  .progress { border: 1px solid #000; padding: 8px 12px; font-size: 13px; }
+  .pbar { display: inline-block; width: 200px; height: 10px; border: 1px solid #000; vertical-align: middle; margin-left: 8px; }
+  .pfill { display: block; width: 70%; height: 100%; background: #000; }
+  .empty { border: 1px dashed #000; padding: 16px; text-align: center; color: #555; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<h1>阶段十一 · Tab 2 看板 原型</h1>
+<p class="note">黑白静态，无交互。chip 实心 = 进行中、空心 = 已完成/已通过。数据为真实样例（与项目语境一致）。</p>
+
+<h2>筛选 / 排序（静态示意）</h2>
+<div class="toolbar">
+  <span>筛选：状态▾ 优先级▾ 执行者▾ milestone▾</span>
+  <span>排序：更新 · 工时 · 优先级</span>
+</div>
+
+<h2>需求（docs/requirements/*.md）</h2>
+<div class="row"><span class="id">req-001</span><span class="title">单人 AI 开发组织框架</span><span class="chip solid">P0</span><span class="chip">approved</span></div>
+<div class="row"><span class="id">req-002</span><span class="title">客户端面板驾驶舱</span><span class="chip">P1</span><span class="chip">approved</span></div>
+<div class="row"><span class="id">req-003</span><span class="title">团队规范跨项目复用</span><span class="chip">P2</span><span class="chip solid">proposed</span></div>
+
+<h2>任务（tasks/*/task.md）</h2>
+<div class="row"><span class="id">task-smoke2</span><span class="title">端到端联调</span><span class="chip solid">verifying</span></div>
+<div class="meta">dev · exec-a · M3 · 240min · 报告 3 · spec ✓</div>
+<div class="row"><span class="id">task-panel-1</span><span class="title">客户端面板骨架</span><span class="chip solid">doing</span></div>
+<div class="meta">dev · exec-b · M3 · 120min · 报告 0 · spec submitted</div>
+<div class="row"><span class="id">task-arch-1</span><span class="title">系统架构设计</span><span class="chip">done</span></div>
+<div class="meta">arch · arch · M1 · 480min · 报告 1 · spec ✓</div>
+<div class="row"><span class="id">dv-1</span><span class="title">任务单验证</span><span class="chip">done</span></div>
+<div class="meta">dev · exec-a · M2 · 60min · 报告 1 · spec ✓</div>
+
+<h2>milestone 时间轴</h2>
+<div class="timeline">
+  <span class="tl-node tl-done">M1 阶段〇~一</span><span class="tl-line"></span>
+  <span class="tl-node tl-done">M2 阶段二~八</span><span class="tl-line"></span>
+  <span class="tl-node tl-doing">M3 阶段九~十四</span><span class="tl-line"></span>
+  <span class="tl-node tl-todo">M4 发布</span>
+</div>
+
+<h2>进度（PM 维护）</h2>
+<div class="progress">
+  整体 70%（core 100% · 界面 20%）
+  <span class="pbar"><span class="pfill"></span></span>
+</div>
+
+<h2>报告 / 审计</h2>
+<div class="row"><span class="id">pm 汇报</span><span class="title">M2 已完成，进入界面阶段</span><span class="meta" style="padding:0">12-20</span></div>
+<div class="row"><span class="id">hr 汇报</span><span class="title">成本审计：token 用量正常</span><span class="meta" style="padding:0">12-21</span></div>
+<div class="row"><span class="id">测试报告</span><span class="title">task-smoke2 测试通过</span><span class="meta" style="padding:0">12-19</span></div>
+
+<h2>边界状态</h2>
+<div class="empty">空项目：暂无需求 / 任务</div>
+<div class="empty">skipped 告警：tasks/bad/task.md 无法解析（列在此条，不静默丢）</div>
+
+</body>
+</html>
