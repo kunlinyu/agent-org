@@ -10,71 +10,59 @@
   h2 { font-size: 15px; margin-top: 26px; border-bottom: 1px solid #000; padding-bottom: 4px; }
   h3 { font-size: 13px; margin: 14px 0 4px; }
   .note { font-size: 12px; color: #555; margin: 4px 0 8px; }
-  .toolbar { border: 1px solid #000; padding: 6px 12px; font-size: 13px; display: flex; justify-content: space-between; }
+  .panel { border: 1px solid #000; padding: 10px 14px; }
+  .sub { font-size: 12px; color: #555; margin: 10px 0 2px; }
   .chip { display: inline-block; border: 1px solid #000; padding: 0 6px; font-size: 12px; margin-left: 6px; }
   .chip.solid { background: #000; color: #fff; }
   .row { display: flex; align-items: center; padding: 4px 0; border-bottom: 1px solid #ccc; }
   .id { font-weight: bold; min-width: 7em; }
   .title { flex: 1; }
   .meta { font-size: 12px; color: #555; padding: 1px 0 4px 7em; }
-  .timeline { border: 1px solid #000; padding: 12px; font-size: 13px; }
-  .tl-node { display: inline-block; }
-  .tl-line { display: inline-block; width: 3em; border-top: 1px solid #000; vertical-align: middle; margin: 0 4px; }
-  .tl-done { font-weight: bold; }
-  .tl-doing { font-weight: bold; background: #000; color: #fff; padding: 0 6px; }
-  .tl-todo { color: #555; }
-  .progress { border: 1px solid #000; padding: 8px 12px; font-size: 13px; }
-  .pbar { display: inline-block; width: 200px; height: 10px; border: 1px solid #000; vertical-align: middle; margin-left: 8px; }
-  .pfill { display: block; width: 70%; height: 100%; background: #000; }
+  .fold { font-size: 12px; color: #555; padding: 4px 0; border-bottom: 1px dashed #ccc; }
+  /* milestone 列表 */
+  .ms-row { display: flex; align-items: center; padding: 5px 0; }
+  .ms-name { font-weight: bold; min-width: 9em; }
+  .ms-done { color: #000; }
+  .ms-doing { background: #000; color: #fff; padding: 0 6px; font-size: 12px; }
+  .ms-todo { color: #555; font-size: 12px; }
+  .pbar { display: inline-block; width: 140px; height: 10px; border: 1px solid #000; vertical-align: middle; margin: 0 8px; }
+  .pfill { display: block; height: 100%; background: #000; }
   .empty { border: 1px dashed #000; padding: 16px; text-align: center; color: #555; margin-bottom: 8px; }
 </style>
 </head>
 <body>
 
 <h1>阶段十一 · Tab 2 看板 原型</h1>
-<p class="note">黑白静态，无交互。chip 实心 = 进行中、空心 = 已完成/已通过。数据为真实样例（与项目语境一致）。</p>
+<p class="note">黑白静态，无交互。chip 实心 = 进行中。三层结构：整体节奏 → 当前工作 → 最近动态；done 的历史折叠。</p>
 
 <h2>1. 完整界面</h2>
 
-<h3>筛选 / 排序</h3>
-<div class="toolbar">
-  <span>筛选：状态▾ 优先级▾ 执行者▾ milestone▾</span>
-  <span>排序：更新 · 工时 · 优先级</span>
+<h3>① 整体节奏（milestone + 进度，置顶）</h3>
+<div class="panel">
+  <div class="ms-row"><span class="ms-name">M1 阶段〇~一</span><span class="ms-done">✓ 完成</span></div>
+  <div class="ms-row"><span class="ms-name">M2 阶段二~八</span><span class="ms-done">✓ 完成</span></div>
+  <div class="ms-row"><span class="ms-name">M3 阶段九~十四</span><span class="ms-doing">进行中</span><span class="pbar"><span class="pfill" style="width:70%"></span></span><span>70%</span></div>
+  <div class="ms-row"><span class="ms-name">M4 发布</span><span class="ms-todo">未开始</span></div>
 </div>
 
-<h3>需求（docs/requirements/*.md）</h3>
-<div class="row"><span class="id">req-001</span><span class="title">单人 AI 开发组织框架</span><span class="chip solid">P0</span><span class="chip">approved</span></div>
+<h3>② 当前工作（只显示活跃，done 折叠）</h3>
+
+<div class="sub">需求（活跃）</div>
 <div class="row"><span class="id">req-002</span><span class="title">客户端面板驾驶舱</span><span class="chip">P1</span><span class="chip">approved</span></div>
 <div class="row"><span class="id">req-003</span><span class="title">团队规范跨项目复用</span><span class="chip">P2</span><span class="chip solid">proposed</span></div>
+<div class="fold">▸ 已完成 1 项（req-001）</div>
 
-<h3>任务（tasks/*/task.md）</h3>
+<div class="sub">任务（活跃）</div>
 <div class="row"><span class="id">task-smoke2</span><span class="title">端到端联调</span><span class="chip solid">verifying</span></div>
 <div class="meta">dev · exec-a · M3 · 240min · 报告 3 · spec ✓</div>
 <div class="row"><span class="id">task-panel-1</span><span class="title">客户端面板骨架</span><span class="chip solid">doing</span></div>
 <div class="meta">dev · exec-b · M3 · 120min · 报告 0 · spec submitted</div>
-<div class="row"><span class="id">task-arch-1</span><span class="title">系统架构设计</span><span class="chip">done</span></div>
-<div class="meta">arch · arch · M1 · 480min · 报告 1 · spec ✓</div>
-<div class="row"><span class="id">dv-1</span><span class="title">任务单验证</span><span class="chip">done</span></div>
-<div class="meta">dev · exec-a · M2 · 60min · 报告 1 · spec ✓</div>
+<div class="fold">▸ 已完成 2 项（task-arch-1、dv-1）</div>
 
-<h3>milestone 时间轴</h3>
-<div class="timeline">
-  <span class="tl-node tl-done">M1 阶段〇~一</span><span class="tl-line"></span>
-  <span class="tl-node tl-done">M2 阶段二~八</span><span class="tl-line"></span>
-  <span class="tl-node tl-doing">M3 阶段九~十四</span><span class="tl-line"></span>
-  <span class="tl-node tl-todo">M4 发布</span>
-</div>
-
-<h3>进度（PM 维护）</h3>
-<div class="progress">
-  整体 70%（core 100% · 界面 20%）
-  <span class="pbar"><span class="pfill"></span></span>
-</div>
-
-<h3>报告 / 审计</h3>
+<h3>③ 最近动态（最近汇报）</h3>
 <div class="row"><span class="id">pm 汇报</span><span class="title">M2 已完成，进入界面阶段</span><span class="meta" style="padding:0">12-20</span></div>
-<div class="row"><span class="id">hr 汇报</span><span class="title">成本审计：token 用量正常</span><span class="meta" style="padding:0">12-21</span></div>
 <div class="row"><span class="id">测试报告</span><span class="title">task-smoke2 测试通过</span><span class="meta" style="padding:0">12-19</span></div>
+<div class="row"><span class="id">hr 汇报</span><span class="title">成本审计正常</span><span class="meta" style="padding:0">12-21</span></div>
 
 <h2>2. 补充说明：边界状态</h2>
 <div class="empty">空项目：暂无需求 / 任务</div>
