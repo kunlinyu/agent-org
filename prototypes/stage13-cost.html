@@ -21,57 +21,53 @@
   th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #ccc; font-size: 13px; }
   th { border-bottom: 1px solid #000; }
   .num { text-align: right; }
-  .pbar { display: inline-block; width: 110px; height: 8px; border: 1px solid #000; vertical-align: middle; margin-right: 6px; }
-  .pfill { display: block; height: 100%; background: #000; }
   .empty { border: 1px dashed #000; padding: 24px; text-align: center; color: #555; margin-bottom: 8px; }
 </style>
 </head>
 <body>
 
 <h1>阶段十三 · Tab 4 成本 原型</h1>
-<p class="note">黑白静态，无交互。成本 = 工时估算（时间）+ token 计量（模型调用）× 参考价 + 余额。非账单。</p>
+<p class="note">黑白静态，无交互。成本 = 实际 token 用量 × 参考价（prices.yml）+ 余额。非账单。</p>
 
 <h2>1. 完整界面</h2>
 
 <h3>总览卡</h3>
 <div class="card">
-  <div class="row"><span class="lbl">工时估算</span><span class="big">900 分钟（15 小时）</span><span>· 4 任务</span></div>
-  <div class="row"><span class="lbl">Token 计量</span><span class="big">6.2M tokens</span><span>· 成本 ¥11.65</span></div>
+  <div class="row"><span class="lbl">Token 用量</span><span class="big">6.2M</span><span>（实际计量）</span></div>
+  <div class="row"><span class="lbl">成本</span><span class="big">¥11.65</span><span>（用量 × 参考价）</span></div>
   <div class="row"><span class="lbl">预算 / 余额</span><span>预算 ¥100</span><span>· 余额 ¥88.35</span></div>
-  <div class="lbl">标注：工时估算 + token 计量（参考价，非账单）</div>
+  <div class="lbl">标注：参考价（prices.yml），非账单</div>
 </div>
 
 <h3>明细表（分组维度可切换）</h3>
 <div class="tabs">
-  <span class="tab active">按任务</span>
-  <span class="tab">按模型</span>
-  <span class="tab">按槽位</span>
-  <span class="tab">按 milestone</span>
-  <span class="tab">按状态</span>
+  <span class="tab active">按模型</span>
+  <span class="tab">按 agent</span>
+  <span class="tab">按任务</span>
 </div>
 <table>
-  <tr><th>组</th><th class="num">工时</th><th class="num">任务数</th><th class="num">占比</th></tr>
-  <tr><td>task-arch-1</td><td class="num">480min</td><td class="num">1</td><td class="num"><span class="pbar"><span class="pfill" style="width:53%"></span></span>53%</td></tr>
-  <tr><td>task-smoke2</td><td class="num">240min</td><td class="num">1</td><td class="num"><span class="pbar"><span class="pfill" style="width:27%"></span></span>27%</td></tr>
-  <tr><td>task-panel-1</td><td class="num">120min</td><td class="num">1</td><td class="num"><span class="pbar"><span class="pfill" style="width:13%"></span></span>13%</td></tr>
-  <tr><td>dv-1</td><td class="num">60min</td><td class="num">1</td><td class="num"><span class="pbar"><span class="pfill" style="width:7%"></span></span>7%</td></tr>
+  <tr><th>组</th><th class="num">tokens</th><th class="num">成本</th></tr>
+  <tr><td>deepseek-v4-pro</td><td class="num">3.4M</td><td class="num">¥9.80</td></tr>
+  <tr><td>deepseek-flash</td><td class="num">2.8M</td><td class="num">¥1.85</td></tr>
 </table>
 
 <h2>2. 补充说明</h2>
 
-<h3>按模型分组（token 维度）</h3>
+<h3>按 agent / 按任务分组</h3>
 <table>
-  <tr><th>模型</th><th class="num">tokens</th><th class="num">成本</th></tr>
-  <tr><td>deepseek-v4-pro</td><td class="num">3.4M</td><td class="num">¥9.80</td></tr>
-  <tr><td>deepseek-flash</td><td class="num">2.8M</td><td class="num">¥1.85</td></tr>
+  <tr><th>agent</th><th class="num">tokens</th><th class="num">成本</th></tr>
+  <tr><td>rd（v4-pro）</td><td class="num">1.2M</td><td class="num">¥3.45</td></tr>
+  <tr><td>arch（v4-pro）</td><td class="num">0.9M</td><td class="num">¥2.60</td></tr>
+  <tr><td>exec-a（flash）</td><td class="num">1.0M</td><td class="num">¥0.66</td></tr>
+  <tr><td>pm（flash）</td><td class="num">0.6M</td><td class="num">¥0.40</td></tr>
 </table>
 <div class="empty" style="text-align:left; margin-top:10px">
-  按槽位 / milestone / 状态 → 对应聚合视图（工时维度）；每个分组可展开到任务级明细<br>
-  单价来自团队规范仓库 prices.yml（手动维护）；余额 = 预算 − token 成本
+  单价来自团队规范仓库 prices.yml（手动维护）；余额 = 预算 − 成本<br>
+  按任务 = 按 agent 关联的当前任务聚合 token
 </div>
 
 <h3>边界状态</h3>
-<div class="empty">无数据：暂无工时估算 / token 用量</div>
+<div class="empty">无数据：暂无 token 用量</div>
 <div class="empty">skipped 告警：tasks/bad/task.md 无法解析（列在此条，不静默丢）</div>
 
 </body>
