@@ -67,6 +67,7 @@ pnpm build            # 先构建（dist 不入库，install 前必须 build）
 | [docs/08-客户端面板产品需求.md](docs/08-客户端面板产品需求.md) | 客户端面板 PRD（5 tab + 状态条） |
 | [docs/09-备份恢复.md](docs/09-备份恢复.md) | 备份恢复与跨项目复用清单（换机 git pull 恢复） |
 | [docs/10-UI约定.md](docs/10-UI约定.md) | UI 原型设计与验收约定（阶段九~十四，黑白 HTML 原型 + 验收对照） |
+| [docs/11-客户端面板UI设计.md](docs/11-客户端面板UI设计.md) | 客户端面板整体 UI 设计（入口/布局/右侧栏/原型） |
 
 ## 三条核心设计
 

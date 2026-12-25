@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>阶段九 · 状态条原型（黑白）</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.5; color: #000; background: #fff; margin: 32px; max-width: 760px; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 15px; margin-top: 28px; border-bottom: 1px solid #000; padding-bottom: 4px; }
+  .note { font-size: 12px; color: #555; margin: 4px 0 8px; }
+  .panel { border: 1px solid #000; margin-top: 8px; }
+  .bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid #000; }
+  .tabs { display: flex; border-bottom: 1px solid #000; }
+  .tab { padding: 6px 14px; font-size: 13px; border-right: 1px solid #000; }
+  .tab.active { font-weight: bold; background: #000; color: #fff; }
+  .content { padding: 40px 16px; text-align: center; font-size: 13px; color: #555; }
+  .dot { display: inline-block; width: 9px; height: 9px; border: 1px solid #000; border-radius: 50%; vertical-align: -1px; margin-right: 6px; }
+  .dot.on  { background: #000; }
+  .dot.pause { background: #fff; }
+  .dot.silent { background: #888; }
+  .seg-left { font-weight: bold; }
+  .seg-right { font-weight: bold; }
+  .muted { color: #555; font-weight: normal; }
+  .pop { border: 1px solid #000; padding: 12px 16px; margin-top: 8px; max-width: 340px; }
+  .pop table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .pop th, .pop td { text-align: left; padding: 3px 0; }
+  .pop th { border-bottom: 1px solid #000; }
+  .pop td.num { text-align: right; }
+</style>
+</head>
+<body>
+
+<h1>阶段九 · 状态条原型</h1>
+<p class="note">黑白静态原型，无交互。色点语义（实施时上色）：运行中 = 绿、全面暂停 = 黄、静默 = 灰；本原型用「实心/空心/灰」隐喻，不实际配色。</p>
+<p class="note">统计口径：运行中 N · 空闲 M 计入全部 live agent（含临时执行者），「共 K 常驻」只计编制内 9 个常驻槽位。</p>
+
+<h2>1. 面板整体骨架（状态条跨 tab 常驻顶部 + 5 tab + 内容占位）</h2>
+<div class="panel">
+  <div class="bar">
+    <span class="seg-left"><span class="dot on"></span>运行中</span>
+    <span class="seg-mid">运行中 3 · 空闲 7 <span class="muted">（共 9 常驻）</span></span>
+    <span class="seg-right">待处理 2 · 最久等待 3 天</span>
+  </div>
+  <div class="tabs">
+    <span class="tab active">编队/状态</span>
+    <span class="tab">看板</span>
+    <span class="tab">收件箱</span>
+    <span class="tab">成本</span>
+    <span class="tab">规范</span>
+  </div>
+  <div class="content">各 tab 内容（阶段十~十四逐个实现，此处占位）</div>
+</div>
+
+<h2>2. 悬停「agent 状态统计」展开 → 角色明细浮层</h2>
+<div class="pop">
+  <div class="note">按角色分组（运行 / 空闲）</div>
+  <table>
+    <tr><th>角色</th><th class="num">运行</th><th class="num">空闲</th></tr>
+    <tr><td>HRD（lead）</td><td class="num">0</td><td class="num">1</td></tr>
+    <tr><td>研发总监 rd</td><td class="num">1</td><td class="num">0</td></tr>
+    <tr><td>架构师 arch</td><td class="num">0</td><td class="num">1</td></tr>
+    <tr><td>校验者 verify</td><td class="num">0</td><td class="num">1</td></tr>
+    <tr><td>运行测试员 tester</td><td class="num">0</td><td class="num">1</td></tr>
+    <tr><td>执行者 exec</td><td class="num">1</td><td class="num">0</td></tr>
+    <tr><td>项目经理 pm</td><td class="num">1</td><td class="num">0</td></tr>
+    <tr><td>产品经理 prd</td><td class="num">0</td><td class="num">1</td></tr>
+    <tr><td>规范检察员 compliance</td><td class="num">0</td><td class="num">1</td></tr>
+    <tr><td>HR hr</td><td class="num">0</td><td class="num">1</td></tr>
+  </table>
+</div>
+
+<h2>3. 边界状态变体（只变左/右区块，布局不变）</h2>
+
+<p class="note">全面暂停（全 idle，黄点）：</p>
+<div class="panel">
+  <div class="bar">
+    <span class="seg-left"><span class="dot pause"></span>全面暂停</span>
+    <span class="seg-mid">运行中 0 · 空闲 9 <span class="muted">（共 9 常驻）</span></span>
+    <span class="seg-right">待处理 2 · 最久等待 3 天</span>
+  </div>
+</div>
+
+<p class="note">静默（全面暂停 + 10 分钟无 org/* 事件，灰点；待办仍必须可见）：</p>
+<div class="panel">
+  <div class="bar">
+    <span class="seg-left"><span class="dot silent"></span>静默</span>
+    <span class="seg-mid">运行中 0 · 空闲 9 <span class="muted">（共 9 常驻）</span></span>
+    <span class="seg-right">待处理 2 · 最久等待 3 天</span>
+  </div>
+</div>
+
+<p class="note">无待办（0 条 pending）：</p>
+<div class="panel">
+  <div class="bar">
+    <span class="seg-left"><span class="dot on"></span>运行中</span>
+    <span class="seg-mid">运行中 3 · 空闲 7 <span class="muted">（共 9 常驻）</span></span>
+    <span class="seg-right">无待办</span>
+  </div>
+</div>
+
+</body>
+</html>
