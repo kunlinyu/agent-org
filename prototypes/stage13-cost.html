@@ -10,10 +10,11 @@
   h2 { font-size: 15px; margin-top: 26px; border-bottom: 1px solid #000; padding-bottom: 4px; }
   h3 { font-size: 13px; margin: 14px 0 4px; }
   .note { font-size: 12px; color: #555; margin: 4px 0 8px; }
-  .card { border: 1px solid #000; padding: 12px 16px; }
-  .card .big { font-size: 18px; font-weight: bold; }
-  .card .lbl { font-size: 12px; color: #555; }
-  .card .row { display: flex; justify-content: space-between; padding: 3px 0; }
+  .card { border: 1px solid #000; padding: 16px; }
+  .cost-lbl { font-size: 12px; color: #555; }
+  .cost-main { font-size: 32px; font-weight: bold; line-height: 1.2; }
+  .cost-meta { font-size: 13px; margin-top: 8px; }
+  .cost-note { font-size: 12px; color: #555; margin-top: 6px; }
   .tabs { display: flex; border: 1px solid #000; border-top: none; }
   .tab { padding: 5px 14px; font-size: 13px; border-right: 1px solid #000; }
   .tab.active { background: #000; color: #fff; font-weight: bold; }
@@ -21,6 +22,7 @@
   th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #ccc; font-size: 13px; }
   th { border-bottom: 1px solid #000; }
   .num { text-align: right; }
+  .model { font-size: 12px; color: #555; }
   .empty { border: 1px dashed #000; padding: 24px; text-align: center; color: #555; margin-bottom: 8px; }
 </style>
 </head>
@@ -33,33 +35,36 @@
 
 <h3>总览卡</h3>
 <div class="card">
-  <div class="row"><span class="lbl">Token 用量</span><span class="big">6.2M</span><span>（实际计量）</span></div>
-  <div class="row"><span class="lbl">成本</span><span class="big">¥11.65</span><span>（用量 × 参考价）</span></div>
-  <div class="row"><span class="lbl">预算 / 余额</span><span>预算 ¥100</span><span>· 余额 ¥88.35</span></div>
-  <div class="lbl">标注：参考价（prices.yml），非账单</div>
+  <div class="cost-lbl">总成本</div>
+  <div class="cost-main">¥11.65</div>
+  <div class="cost-meta">预算 ¥100 · 余额 ¥88.35 · Token 用量 6.2M</div>
+  <div class="cost-note">参考价（prices.yml），非账单</div>
 </div>
 
-<h3>明细表（分组维度可切换）</h3>
+<h3>明细表（按 agent）</h3>
 <div class="tabs">
-  <span class="tab active">按模型</span>
-  <span class="tab">按 agent</span>
+  <span class="tab active">按 agent</span>
+  <span class="tab">按模型</span>
   <span class="tab">按任务</span>
 </div>
 <table>
-  <tr><th>组</th><th class="num">tokens</th><th class="num">成本</th></tr>
-  <tr><td>deepseek-v4-pro</td><td class="num">3.4M</td><td class="num">¥9.80</td></tr>
-  <tr><td>deepseek-flash</td><td class="num">2.8M</td><td class="num">¥1.85</td></tr>
+  <tr><th>agent</th><th>模型</th><th class="num">tokens</th><th class="num">成本</th></tr>
+  <tr><td>rd</td><td class="model">v4-pro</td><td class="num">1.2M</td><td class="num">¥3.45</td></tr>
+  <tr><td>arch</td><td class="model">v4-pro</td><td class="num">0.9M</td><td class="num">¥2.60</td></tr>
+  <tr><td>prd</td><td class="model">v4-pro</td><td class="num">0.8M</td><td class="num">¥2.30</td></tr>
+  <tr><td>exec-a</td><td class="model">flash</td><td class="num">1.0M</td><td class="num">¥0.66</td></tr>
+  <tr><td>pm</td><td class="model">flash</td><td class="num">0.6M</td><td class="num">¥0.40</td></tr>
+  <tr><td>hr</td><td class="model">flash</td><td class="num">0.6M</td><td class="num">¥0.40</td></tr>
+  <tr><td colspan="4" style="color:#555">（其余 3 个 agent 略）</td></tr>
 </table>
 
 <h2>2. 补充说明</h2>
 
-<h3>按 agent / 按任务分组</h3>
+<h3>按模型 / 按任务分组</h3>
 <table>
-  <tr><th>agent</th><th class="num">tokens</th><th class="num">成本</th></tr>
-  <tr><td>rd（v4-pro）</td><td class="num">1.2M</td><td class="num">¥3.45</td></tr>
-  <tr><td>arch（v4-pro）</td><td class="num">0.9M</td><td class="num">¥2.60</td></tr>
-  <tr><td>exec-a（flash）</td><td class="num">1.0M</td><td class="num">¥0.66</td></tr>
-  <tr><td>pm（flash）</td><td class="num">0.6M</td><td class="num">¥0.40</td></tr>
+  <tr><th>模型</th><th class="num">tokens</th><th class="num">成本</th></tr>
+  <tr><td>deepseek-v4-pro</td><td class="num">3.4M</td><td class="num">¥9.80</td></tr>
+  <tr><td>deepseek-flash</td><td class="num">2.8M</td><td class="num">¥1.85</td></tr>
 </table>
 <div class="empty" style="text-align:left; margin-top:10px">
   单价来自团队规范仓库 prices.yml（手动维护）；余额 = 预算 − 成本<br>
