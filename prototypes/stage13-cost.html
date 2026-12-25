@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>阶段十三 · Tab 4 成本 原型（黑白）</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.6; color: #000; background: #fff; margin: 32px; max-width: 720px; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 15px; margin-top: 26px; border-bottom: 1px solid #000; padding-bottom: 4px; }
+  h3 { font-size: 13px; margin: 14px 0 4px; }
+  .note { font-size: 12px; color: #555; margin: 4px 0 8px; }
+  .card { border: 1px solid #000; padding: 12px 16px; }
+  .card .big { font-size: 18px; font-weight: bold; }
+  .card .lbl { font-size: 12px; color: #555; }
+  .tabs { display: flex; border: 1px solid #000; border-top: none; }
+  .tab { padding: 5px 14px; font-size: 13px; border-right: 1px solid #000; }
+  .tab.active { background: #000; color: #fff; font-weight: bold; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #ccc; font-size: 13px; }
+  th { border-bottom: 1px solid #000; }
+  .num { text-align: right; }
+  .pbar { display: inline-block; width: 120px; height: 8px; border: 1px solid #000; vertical-align: middle; margin-right: 6px; }
+  .pfill { display: block; height: 100%; background: #000; }
+  .empty { border: 1px dashed #000; padding: 24px; text-align: center; color: #555; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<h1>阶段十三 · Tab 4 成本 原型</h1>
+<p class="note">黑白静态，无交互。总览卡 + 可筛选明细表（分组维度可切换）。数据为真实样例（与看板任务工时一致）。</p>
+
+<h2>1. 完整界面</h2>
+
+<h3>总览卡</h3>
+<div class="card">
+  <span class="lbl">总估算工时</span><br>
+  <span class="big">900 分钟（15 小时）</span> · 涉及任务 4 个 · <span class="lbl">非账单（估算参考）</span>
+</div>
+
+<h3>明细表（分组维度可切换）</h3>
+<div class="tabs">
+  <span class="tab active">按任务</span>
+  <span class="tab">按槽位</span>
+  <span class="tab">按 milestone</span>
+  <span class="tab">按状态</span>
+</div>
+<table>
+  <tr><th>组</th><th class="num">工时</th><th class="num">任务数</th><th class="num">占比</th></tr>
+  <tr><td>task-arch-1</td><td class="num">480min</td><td class="num">1</td><td class="num"><span class="pbar"><span class="pfill" style="width:53%"></span></span>53%</td></tr>
+  <tr><td>task-smoke2</td><td class="num">240min</td><td class="num">1</td><td class="num"><span class="pbar"><span class="pfill" style="width:27%"></span></span>27%</td></tr>
+  <tr><td>task-panel-1</td><td class="num">120min</td><td class="num">1</td><td class="num"><span class="pbar"><span class="pfill" style="width:13%"></span></span>13%</td></tr>
+  <tr><td>dv-1</td><td class="num">60min</td><td class="num">1</td><td class="num"><span class="pbar"><span class="pfill" style="width:7%"></span></span>7%</td></tr>
+</table>
+
+<h2>2. 补充说明</h2>
+
+<h3>分组维度切换 + 展开明细</h3>
+<div class="empty" style="text-align:left">
+  切换「按槽位 / 按 milestone / 按状态」→ 对应聚合视图<br>
+  每个分组可展开到任务级明细（taskId + estimateMinutes + assignee + status + milestone）<br>
+  未来扩展（Step 27）：token 计量（按模型/agent/task）+ 余额校验 + 参考价 prices.yml
+</div>
+
+<h3>边界状态</h3>
+<div class="empty">无工时数据：暂无工时估算</div>
+<div class="empty">skipped 告警：tasks/bad/task.md 无法解析（列在此条，不静默丢）</div>
+
+</body>
+</html>
