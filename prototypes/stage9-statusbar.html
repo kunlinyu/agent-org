@@ -30,7 +30,7 @@
 <p class="note">黑白静态原型，无交互。色点语义（实施时上色）：运行中 = 绿、全面暂停 = 黄、静默 = 灰；本原型用「实心/空心/灰」隐喻，不实际配色。</p>
 <p class="note">统计口径：运行中 N · 空闲 M 计入全部 live agent（含临时执行者），「共 K 常驻」只计编制内 9 个常驻槽位。</p>
 
-<h2>1. 面板整体骨架（状态条跨 tab 常驻顶部 + 5 tab + 内容占位）</h2>
+<h2>1. 完整界面（状态条 + 5 tab 骨架）</h2>
 <div class="panel">
   <div class="bar">
     <span class="seg-left"><span class="dot on"></span>运行中</span>
@@ -47,7 +47,7 @@
   <div class="content">各 tab 内容（阶段十~十四逐个实现，此处占位）</div>
 </div>
 
-<h2>2. 边界状态变体（只变左/右区块，布局不变）</h2>
+<h2>2. 补充说明：边界状态（全面暂停 / 静默 / 无待办）</h2>
 
 <p class="note">全面暂停（全 idle，黄点）：</p>
 <div class="panel">
