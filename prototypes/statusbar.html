@@ -22,11 +22,6 @@
   .seg-left { font-weight: bold; }
   .seg-right { font-weight: bold; }
   .muted { color: #555; font-weight: normal; }
-  .pop { border: 1px solid #000; padding: 12px 16px; margin-top: 8px; max-width: 340px; }
-  .pop table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .pop th, .pop td { text-align: left; padding: 3px 0; }
-  .pop th { border-bottom: 1px solid #000; }
-  .pop td.num { text-align: right; }
 </style>
 </head>
 <body>
@@ -52,25 +47,7 @@
   <div class="content">各 tab 内容（阶段十~十四逐个实现，此处占位）</div>
 </div>
 
-<h2>2. 悬停「agent 状态统计」展开 → 角色明细浮层</h2>
-<div class="pop">
-  <div class="note">按角色分组（运行 / 空闲）</div>
-  <table>
-    <tr><th>角色</th><th class="num">运行</th><th class="num">空闲</th></tr>
-    <tr><td>HRD（lead）</td><td class="num">0</td><td class="num">1</td></tr>
-    <tr><td>研发总监 rd</td><td class="num">1</td><td class="num">0</td></tr>
-    <tr><td>架构师 arch</td><td class="num">0</td><td class="num">1</td></tr>
-    <tr><td>校验者 verify</td><td class="num">0</td><td class="num">1</td></tr>
-    <tr><td>运行测试员 tester</td><td class="num">0</td><td class="num">1</td></tr>
-    <tr><td>执行者 exec</td><td class="num">1</td><td class="num">0</td></tr>
-    <tr><td>项目经理 pm</td><td class="num">1</td><td class="num">0</td></tr>
-    <tr><td>产品经理 prd</td><td class="num">0</td><td class="num">1</td></tr>
-    <tr><td>规范检察员 compliance</td><td class="num">0</td><td class="num">1</td></tr>
-    <tr><td>HR hr</td><td class="num">0</td><td class="num">1</td></tr>
-  </table>
-</div>
-
-<h2>3. 边界状态变体（只变左/右区块，布局不变）</h2>
+<h2>2. 边界状态变体（只变左/右区块，布局不变）</h2>
 
 <p class="note">全面暂停（全 idle，黄点）：</p>
 <div class="panel">
