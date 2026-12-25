@@ -36,6 +36,8 @@
   .btn.hl { background: #000; color: #fff; }
   .input { display: inline-block; border: 1px solid #000; padding: 4px 10px; width: 45%; color: #aaa; font-size: 13px; }
   .extra { font-size: 12px; color: #555; margin-top: 6px; }
+  .check { display: inline-block; width: 1.2em; }
+  .merge-bar { border-top: 1px solid #000; padding: 6px 12px; font-size: 12px; color: #555; }
   .empty { border: 1px dashed #000; padding: 24px; text-align: center; color: #555; margin-bottom: 8px; }
 </style>
 </head>
@@ -48,20 +50,21 @@
 <div class="mailbox">
   <div class="thread-list">
     <div class="thread unread">
-      <span class="dot unread"></span><span class="slot">rd</span>
+      <span class="check">☑</span><span class="dot unread"></span><span class="slot">rd</span>
       <span class="sum">生产主干可否强推</span>
       <span class="wait">3 天 · 不可逆</span>
     </div>
     <div class="thread">
-      <span class="dot read"></span><span class="slot">pm</span>
+      <span class="check">☑</span><span class="dot read"></span><span class="slot">pm</span>
       <span class="sum">里程碑是否顺延</span>
       <span class="wait">1 天</span>
     </div>
     <div class="thread unread">
-      <span class="dot unread"></span><span class="slot">arch</span>
+      <span class="check">☐</span><span class="dot unread"></span><span class="slot">arch</span>
       <span class="sum">架构选型确认</span>
       <span class="wait">5 小时 · 可逆</span>
     </div>
+    <div class="merge-bar">合并已选 2 条（成员列表 + 理由）</div>
   </div>
   <div class="detail">
     <div class="detail-body">
@@ -71,25 +74,33 @@
       <div class="events">── events 时间线 ──<br>request →（待回复）</div>
     </div>
     <div class="reply">
-      <div class="hint">选择一个选项，或自定义回复：</div>
+      <div class="hint">选择一个选项，或自定义回复（回答 / 追问）：</div>
       <div class="option"><span class="label">允许强推</span></div>
       <div class="option hl"><span class="label">先走 feature 分支</span> <span class="rec">（建议）</span></div>
       <div class="option"><span class="label">再评估</span></div>
       <div class="reply-bar">
-        <span class="input">自定义回复…</span>
+        <span class="input">回答或追问…</span>
         <span class="btn hl">提交</span>
       </div>
       <div class="extra">
         <span class="btn">深谈</span>
-        <span class="btn">追问</span>
-        <span class="btn">合并</span>
-        <span style="color:#555;font-size:12px">深谈 = fork 顾问，只回填结论</span>
+        <span style="color:#555;font-size:12px">深谈 = fork 顾问深入讨论</span>
       </div>
     </div>
   </div>
 </div>
 
-<h2>2. 补充说明：边界状态</h2>
+<h2>2. 补充说明</h2>
+
+<h3>深谈交互（多轮对话）</h3>
+<div class="empty" style="text-align:left">
+  点「深谈」→ 填主题 → fork 顾问（pro，继承上下文+需求+架构）<br>
+  → 与顾问多轮自然语言对话（谈）<br>
+  → 讨论充分时顾问 ask_user_question 问「结束并总结结论 / 继续谈」<br>
+  → 选「结束」→ 顾问产出最终结论回填主对话（过程不回填）
+</div>
+
+<h3>边界状态</h3>
 <div class="empty">空收件箱：暂无待办</div>
 <div class="empty">已终结：answered / canceled 只在「全部 / 已终结」筛选下出现（默认只列 pending）</div>
 <div class="empty">skipped 告警：org/requests/bad.md 无法解析（列在此条，不静默丢）</div>
