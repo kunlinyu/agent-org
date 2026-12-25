@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tab 1 · 编队/状态 原型（黑白）</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.6; color: #000; background: #fff; margin: 32px; max-width: 560px; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 15px; margin-top: 28px; border-bottom: 1px solid #000; padding-bottom: 4px; }
+  .note { font-size: 12px; color: #555; margin: 4px 0 8px; }
+  .banner { border: 1px solid #000; padding: 6px 12px; margin-bottom: 8px; font-size: 13px; }
+  .tree { border: 1px solid #000; padding: 10px 14px; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; }
+  .node { display: flex; align-items: center; }
+  .ind { display: inline-block; width: 1.4em; }
+  .arrow { display: inline-block; width: 1em; }
+  .slot { font-weight: bold; }
+  .role { color: #555; }
+  .status { display: flex; align-items: center; font-size: 13px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border: 1px solid #000; border-radius: 50%; margin-right: 5px; }
+  .dot.on { background: #000; }
+  .dot.off { background: #fff; }
+  .empty { border: 1px solid #000; padding: 24px; text-align: center; color: #555; }
+</style>
+</head>
+<body>
+
+<h1>Tab 1 · 编队/状态 原型</h1>
+<p class="note">黑白静态，无交互。状态点：实心 = 运行中（绿）、空心 = 空闲（灰）。▾ = 展开、▸ = 折叠；默认展开到深度 1、深度 2 折叠，本图展示展开态。</p>
+
+<h2>1. 目录树 + 树顶只读提示</h2>
+
+<div class="banner">提示：编制已变更，尚未 apply（编制漂移）</div>
+<div class="banner">提示：有 1 份待确认编制草案</div>
+
+<div class="tree">
+  <div class="row">
+    <span class="node"><span class="arrow">▾</span><span class="slot">lead</span> <span class="role">· HRD</span></span>
+    <span class="status"><span class="dot off"></span>空闲</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="arrow">▾</span><span class="slot">rd</span> <span class="role">· 研发总监</span></span>
+    <span class="status"><span class="dot on"></span>运行中</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="ind"></span><span class="arrow">▸</span><span class="slot">arch</span> <span class="role">· 架构师</span></span>
+    <span class="status"><span class="dot off"></span>空闲</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="ind"></span><span class="arrow">▸</span><span class="slot">verify</span> <span class="role">· 校验者</span></span>
+    <span class="status"><span class="dot off"></span>空闲</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="ind"></span><span class="arrow">▸</span><span class="slot">tester</span> <span class="role">· 运行测试员</span></span>
+    <span class="status"><span class="dot off"></span>空闲</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="ind"></span><span class="arrow">▸</span><span class="slot">exec-a</span> <span class="role">· 执行者</span></span>
+    <span class="status"><span class="dot on"></span>运行中</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="arrow">▸</span><span class="slot">pm</span> <span class="role">· 项目经理</span></span>
+    <span class="status"><span class="dot on"></span>运行中</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="arrow">▸</span><span class="slot">prd</span> <span class="role">· 产品经理</span></span>
+    <span class="status"><span class="dot off"></span>空闲</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="arrow">▸</span><span class="slot">compliance</span> <span class="role">· 规范检察员</span></span>
+    <span class="status"><span class="dot off"></span>空闲</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="arrow">▸</span><span class="slot">hr</span> <span class="role">· HR</span></span>
+    <span class="status"><span class="dot off"></span>空闲</span>
+  </div>
+</div>
+
+<h2>2. 边界状态</h2>
+
+<p class="note">空树（非项目目录）：</p>
+<div class="empty">未检测到项目（无 org/layout.yml）</div>
+
+<p class="note">全部空闲（树顶提示「全面暂停」）：</p>
+<div class="tree">
+  <div class="banner">提示：全面暂停</div>
+  <div class="row">
+    <span class="node"><span class="arrow">▾</span><span class="slot">lead</span> <span class="role">· HRD</span></span>
+    <span class="status"><span class="dot off"></span>空闲</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="arrow">▾</span><span class="slot">rd</span> <span class="role">· 研发总监</span></span>
+    <span class="status"><span class="dot off"></span>空闲</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="ind"></span><span class="arrow">▸</span><span class="slot">arch</span> <span class="role">· 架构师</span></span>
+    <span class="status"><span class="dot off"></span>空闲</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="ind"></span><span class="arrow">▸</span><span class="slot">verify</span> <span class="role">· 校验者</span></span>
+    <span class="status"><span class="dot off"></span>空闲</span>
+  </div>
+  <div class="row">
+    <span class="node"><span class="ind"></span><span class="ind"></span><span class="arrow">▸</span><span class="slot">tester</span> <span class="role">· 运行测试员</span></span>
+    <span class="status"><span class="dot off"></span>空闲</span>
+  </div>
+</div>
+
+</body>
+</html>
