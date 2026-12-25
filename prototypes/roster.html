@@ -20,6 +20,7 @@
   .status { display: flex; align-items: center; font-size: 13px; }
   .dot { display: inline-block; width: 8px; height: 8px; border: 1px solid #000; border-radius: 50%; margin-right: 5px; }
   .dot.on { background: #000; }
+  .dot.wait { background: #888; }
   .dot.off { background: #fff; }
   .empty { border: 1px solid #000; padding: 24px; text-align: center; color: #555; }
 </style>
@@ -27,7 +28,7 @@
 <body>
 
 <h1>Tab 1 · 编队/状态 原型</h1>
-<p class="note">黑白静态，无交互。状态点：实心 = 运行中（绿）、空心 = 空闲（灰）。▾ = 展开、▸ = 折叠；默认展开到深度 1、深度 2 折叠，本图展示展开态。</p>
+<p class="note">黑白静态，无交互。状态点：实心 = 运行中（绿）、灰 = 等待老板（黄）、空心 = 空闲（灰）。▾ = 展开、▸ = 折叠；默认展开到深度 1、深度 2 折叠，本图展示展开态。</p>
 
 <h2>1. 目录树 + 树顶只读提示</h2>
 
@@ -49,7 +50,7 @@
   </div>
   <div class="row">
     <span class="node"><span class="ind"></span><span class="ind"></span><span class="arrow">▸</span><span class="slot">verify</span> <span class="role">· 校验者</span></span>
-    <span class="status"><span class="dot off"></span>空闲</span>
+    <span class="status"><span class="dot wait"></span>等待老板</span>
   </div>
   <div class="row">
     <span class="node"><span class="ind"></span><span class="ind"></span><span class="arrow">▸</span><span class="slot">tester</span> <span class="role">· 运行测试员</span></span>
