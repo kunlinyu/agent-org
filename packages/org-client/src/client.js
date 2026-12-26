@@ -24,13 +24,51 @@ window.__ModuleLoader__.load({
       };
     }
 
+    const STATE_LABEL = { running: '运行中', paused: '全面暂停', silent: '静默' };
+    const STATE_DOT = { running: '#000', paused: '#fff', silent: '#888' };
+    const TABS = ['编队/状态', '看板', '收件箱', '成本'];
+
     function OverviewBody(props) {
       const s = readStatusbar(props.sessionId);
+      const pendingText = s.pending > 0 ? `待处理 ${s.pending} · 最久等待 ${s.oldestWait}` : '无待办';
+
       return h(
         'div',
-        { 'data-org-overview': '' },
-        h('p', null, 'org 总览（数据通道就绪，Step 36 接真实投影）'),
-        h('pre', null, JSON.stringify(s, null, 2)),
+        { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
+        // 常驻状态条
+        h('div', {
+          style: {
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '10px 16px', borderBottom: '1px solid #000', flexShrink: 0,
+          },
+        },
+          h('span', { style: { fontWeight: 'bold' } },
+            h('span', {
+              style: {
+                display: 'inline-block', width: 9, height: 9, border: '1px solid #000',
+                borderRadius: '50%', background: STATE_DOT[s.state] || '#000',
+                marginRight: 6, verticalAlign: -1,
+              },
+            }),
+            STATE_LABEL[s.state] || s.state,
+          ),
+          h('span', null, `运行中 ${s.running} · 空闲 ${s.idle}（共 ${s.resident} 常驻）`),
+          h('span', { style: { fontWeight: 'bold' } }, pendingText),
+        ),
+        // 4 个自定义 tab（骨架，阶段十~十三逐个实现内容）
+        h('div', { style: { display: 'flex', borderBottom: '1px solid #000', flexShrink: 0 } },
+          TABS.map((label, i) => h('span', {
+            key: label,
+            style: {
+              padding: '6px 14px', fontSize: 13, borderRight: '1px solid #000',
+              ...(i === 0 ? { fontWeight: 'bold', background: '#000', color: '#fff' } : {}),
+            },
+          }, label)),
+        ),
+        // 内容占位
+        h('div', {
+          style: { padding: '40px 16px', textAlign: 'center', fontSize: 13, color: '#555', flex: 1 },
+        }, '各 tab 内容（阶段十~十三逐个实现，此处占位）'),
       );
     }
 
