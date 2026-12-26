@@ -64,7 +64,7 @@ pnpm build            # 先构建（dist 不入库，install 前必须 build）
 | [docs/05-org-client-架构图.html](docs/05-org-client-架构图.html) | org-client 系统架构图 |
 | [docs/06-开发进展.md](docs/06-开发进展.md) | **开发进展台账：逐步实现记录、验收结果、commit 与遗留（进度真相源）** |
 | [docs/07-遗留台账.md](docs/07-遗留台账.md) | 遗留项对账台账（按归属 Step 分组） |
-| [docs/08-客户端面板产品需求.md](docs/08-客户端面板产品需求.md) | 客户端面板 PRD（5 tab + 状态条） |
+| [docs/08-客户端面板产品需求.md](docs/08-客户端面板产品需求.md) | 客户端面板 PRD（4 tab + 状态条） |
 | [docs/09-备份恢复.md](docs/09-备份恢复.md) | 备份恢复与跨项目复用清单（换机 git pull 恢复） |
 | [docs/10-UI约定.md](docs/10-UI约定.md) | UI 原型设计与验收约定（阶段九~十四，黑白 HTML 原型 + 验收对照） |
 | [docs/11-客户端面板UI设计.md](docs/11-客户端面板UI设计.md) | 客户端面板整体 UI 设计（入口/布局/右侧栏/原型） |
