@@ -1,5 +1,5 @@
 // org-client Client half：DSH 右侧边栏「总览」tab（阶段九 · 状态条界面）。
-// Step 34 数据通道（先 mock，Step 36 接真实投影）；Step 35 面板骨架。
+// Step 34/35 通道 + 骨架；Step 36 真实待办数据（org/requests）；Step 37 组件交互。
 window.__ModuleLoader__.load({
   id: '@local/org-client',
   factory(require) {
@@ -9,33 +9,91 @@ window.__ModuleLoader__.load({
     const ORG_ID = '@local/org-client';
     const ORG_KIND = 'org-overview';
 
-    // Step 34：状态条数据读取层（通道 seam）。
-    // TODO(step36)：经 ctx.remote.workspaceFiles 读 org/requests/*.md（待办 + 最久等待），
-    // 经 ctx.remote.sessionStatus 读 agent 状态（运行中 N · 空闲 M + 整体状态）。
-    function readStatusbar(sessionId) {
-      void sessionId;
-      return {
-        state: 'running', // running | paused | silent
-        running: 3,
-        idle: 7,
-        resident: 9,
-        pending: 2,
-        oldestWait: '3 天',
-      };
-    }
-
     const STATE_LABEL = { running: '运行中', paused: '全面暂停', silent: '静默' };
     const STATE_DOT = { running: '#000', paused: '#fff', silent: '#888' };
     const TABS = ['编队/状态', '看板', '收件箱', '成本'];
 
+    // 解析 org 请求单 YAML frontmatter：提取 status / createdAt（够用即可，不做完整 YAML）。
+    function parseRequestFrontmatter(text) {
+      const head = /^---\s*\n([\s\S]*?)\n---/.exec(text);
+      const fm = head ? head[1] : text;
+      const status = (/^status:\s*(\S+)/m.exec(fm) || [])[1];
+      const createdAt = (/^createdAt:\s*(\S+)/m.exec(fm) || [])[1];
+      return { status, createdAt };
+    }
+
+    // 等待天数（毫秒差 → 整天，向下取整，负值钳 0）。
+    function waitDays(createdAt, now) {
+      if (!createdAt) return null;
+      const t = Date.parse(createdAt);
+      if (Number.isNaN(t)) return null;
+      return Math.max(0, Math.floor((now - t) / 86400000));
+    }
+
+    // Step 36：真实读取收件箱待办——列 org/requests/*.md，读 frontmatter，数 pending + 最久等待。
+    // 路径统一走 workspace 相对路径（后端按 session 解析）；读失败降级为「无待办」，不抛错。
+    async function readInbox(remote, sessionId, signal) {
+      let pending = 0;
+      let oldestDays = null;
+      try {
+        const listing = await remote.workspaceFiles.list(sessionId, 'org/requests', signal);
+        if (!listing.ok || !listing.value) return { pending, oldestDays };
+        const files = listing.value.entries.filter((e) => e.type === 'file' && e.name.endsWith('.md'));
+        const now = Date.now();
+        for (const f of files) {
+          const read = await remote.workspaceFiles.read(sessionId, 'org/requests/' + f.name, {}, signal);
+          if (!read.ok || !read.value) continue;
+          const { status, createdAt } = parseRequestFrontmatter(read.value.text);
+          if (status !== 'pending') continue;
+          pending += 1;
+          const d = waitDays(createdAt, now);
+          if (d !== null && (oldestDays === null || d > oldestDays)) oldestDays = d;
+        }
+      } catch (err) {
+        // 非 org 项目 / 读取失败 → 待办归零，不抛错。
+        void err;
+      }
+      return { pending, oldestDays };
+    }
+
+    // 状态条快照：待办走真实投影；agent 统计暂 mock（TODO step36b：接 roster + 运行态）。
+    async function readStatusbar(remote, sessionId, signal) {
+      const { pending, oldestDays } = await readInbox(remote, sessionId, signal);
+      return {
+        state: 'running', // TODO: 接 computeExecutionState（running/paused/silent）
+        running: 3, // TODO: 接 roster 运行态计数
+        idle: 7,
+        resident: 9,
+        pending,
+        oldestWait: oldestDays === null ? null : oldestDays + ' 天',
+      };
+    }
+
     function OverviewBody(props) {
-      const s = readStatusbar(props.sessionId);
-      const pendingText = s.pending > 0 ? `待处理 ${s.pending} · 最久等待 ${s.oldestWait}` : '无待办';
+      const { sessionId } = props;
+      const [snapshot, setSnapshot] = React.useState(null);
+
+      React.useEffect(() => {
+        let alive = true;
+        const controller = new AbortController();
+        (async () => {
+          const s = await readStatusbar(remoteRef, sessionId, controller.signal);
+          if (alive) setSnapshot(s);
+        })().catch(() => {});
+        return () => { alive = false; controller.abort(); };
+      }, [sessionId]);
+
+      if (snapshot === null) {
+        return h('div', { style: { padding: '40px 16px', textAlign: 'center', color: '#555' } }, '加载中…');
+      }
+      const s = snapshot;
+      const pendingText = s.pending > 0
+        ? `待处理 ${s.pending}` + (s.oldestWait ? ` · 最久等待 ${s.oldestWait}` : '')
+        : '无待办';
 
       return h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
-        // 常驻状态条
         h('div', {
           style: {
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -55,7 +113,6 @@ window.__ModuleLoader__.load({
           h('span', null, `运行中 ${s.running} · 空闲 ${s.idle}（共 ${s.resident} 常驻）`),
           h('span', { style: { fontWeight: 'bold' } }, pendingText),
         ),
-        // 4 个自定义 tab（骨架，阶段十~十三逐个实现内容）
         h('div', { style: { display: 'flex', borderBottom: '1px solid #000', flexShrink: 0 } },
           TABS.map((label, i) => h('span', {
             key: label,
@@ -65,7 +122,6 @@ window.__ModuleLoader__.load({
             },
           }, label)),
         ),
-        // 内容占位
         h('div', {
           style: { padding: '40px 16px', textAlign: 'center', fontSize: 13, color: '#555', flex: 1 },
         }, '各 tab 内容（阶段十~十三逐个实现，此处占位）'),
@@ -78,9 +134,13 @@ window.__ModuleLoader__.load({
       return tab.title;
     }
 
+    // apply 时绑定 ctx.remote，供组件闭包读取（模块级 mutable 变量，factory 仅运行一次）。
+    let remoteRef = null;
+
     return {
-      inject: ['slots', 'sidebarRightTabs'],
+      inject: ['slots', 'sidebarRightTabs', 'remote', 'remote.workspaceFiles'],
       apply(ctx) {
+        remoteRef = ctx.remote;
         ctx.effect(() => ctx.sidebarRightTabs.register({
           id: ORG_ID,
           kind: ORG_KIND,
