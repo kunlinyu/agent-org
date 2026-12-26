@@ -1,5 +1,5 @@
 // org-client Client half：DSH 右侧边栏「总览」tab（阶段九 · 状态条界面）。
-// Step 34/35 通道 + 骨架；Step 36 数据出口（org-core 快照）；Step 37 组件（配色 + 交互）。
+// 风格对齐原生：全部用 --dsw-alias-* 主题 token，自适应 light/dark。
 window.__ModuleLoader__.load({
   id: '@local/org-client',
   factory(require) {
@@ -9,11 +9,21 @@ window.__ModuleLoader__.load({
     const ORG_ID = '@local/org-client';
     const ORG_KIND = 'org-overview';
 
+    // 主题 token（--dsw-alias-*）：原生配色，light/dark 自适应。
+    const T = {
+      label: 'var(--dsw-alias-label-primary)',
+      label2: 'var(--dsw-alias-label-secondary)',
+      border: 'var(--dsw-alias-border-l1)',
+      brand: 'var(--dsw-alias-brand-primary)',
+      overlay: 'var(--dsw-alias-bg-overlay)',
+      success: 'var(--dsw-alias-state-success-primary)',
+      warn: 'var(--dsw-alias-state-warn-primary)',
+      idle: 'var(--dsw-alias-state-idle-primary)',
+    };
+
     const STATE_LABEL = { running: '运行中', paused: '全面暂停', silent: '静默' };
-    // 原型约定：运行中 = 绿、全面暂停 = 黄、静默 = 灰。
-    const STATE_DOT = { running: '#16a34a', paused: '#f59e0b', silent: '#9ca3af' };
-    // 文本用深一档的色（黄/灰直接做文字在白底可读性差）。
-    const STATE_TEXT = { running: '#15803d', paused: '#b45309', silent: '#6b7280' };
+    // 运行中=绿(success)、全面暂停=黄(warn)、静默=灰(idle)。
+    const STATE_COLOR = { running: T.success, paused: T.warn, silent: T.idle };
     const TABS = ['编队/状态', '看板', '收件箱', '成本'];
     // 各 tab 占位内容（阶段十~十三逐个实现）。
     const TAB_CONTENT = {
@@ -40,7 +50,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    // Step 36：读 org-core 写的状态条快照 org/.status.json（单文件，零 client 侧重算）。
+    // 读 org-core 写的状态条快照 org/.status.json（单文件，零 client 侧重算）。
     async function readStatusbar(remote, sessionId, signal) {
       const project = await isOrgProject(remote, sessionId, signal);
       if (!project) return { project: false };
@@ -84,13 +94,13 @@ window.__ModuleLoader__.load({
       }, [sessionId]);
 
       if (snapshot === null) {
-        return h('div', { style: { padding: '40px 16px', textAlign: 'center', color: '#555' } }, '加载中…');
+        return h('div', { style: { padding: '40px 16px', textAlign: 'center', color: T.label2 } }, '加载中…');
       }
       const s = snapshot;
 
       const dot = (color) => h('span', {
         style: {
-          display: 'inline-block', width: 10, height: 10, borderRadius: '50%',
+          display: 'inline-block', width: 8, height: 8, borderRadius: '50%',
           background: color, marginRight: 6, verticalAlign: -1,
         },
       });
@@ -98,27 +108,29 @@ window.__ModuleLoader__.load({
       // 状态条三段（按 project / ready 分支）。
       let segLeft, segMid, segRight;
       if (!s.project) {
-        segLeft = h('span', { style: { fontWeight: 'bold' } }, dot('#9ca3af'), '未检测到项目（无 org/layout.yml）');
+        segLeft = h('span', { style: { fontWeight: 600, color: T.label } },
+          dot(T.idle), '未检测到项目（无 org/layout.yml）');
         segMid = null;
         segRight = null;
       } else if (!s.ready) {
-        segLeft = h('span', { style: { fontWeight: 'bold' } }, dot('#9ca3af'), '等待状态快照…');
+        segLeft = h('span', { style: { fontWeight: 600, color: T.label } },
+          dot(T.idle), '等待状态快照…');
         segMid = null;
         segRight = null;
       } else {
-        segLeft = h('span', { style: { fontWeight: 'bold', color: STATE_TEXT[s.state] || '#6b7280' } },
-          dot(STATE_DOT[s.state] || '#9ca3af'),
-          STATE_LABEL[s.state] || s.state);
+        const stateColor = STATE_COLOR[s.state] || T.idle;
+        segLeft = h('span', { style: { fontWeight: 600, color: stateColor } },
+          dot(stateColor), STATE_LABEL[s.state] || s.state);
         segMid = h('span', {
-          style: { position: 'relative', cursor: 'default' },
+          style: { position: 'relative', cursor: 'default', color: T.label2 },
           onMouseEnter: () => setStatsHover(true),
           onMouseLeave: () => setStatsHover(false),
         },
           `运行中 ${s.running} · 空闲 ${s.idle}（共 ${s.resident} 常驻）`,
           statsHover ? h('div', {
             style: {
-              position: 'absolute', top: '100%', right: 0, marginTop: 4, background: '#fff',
-              border: '1px solid #e5e5e5', padding: '8px 12px', fontSize: 12, zIndex: 10,
+              position: 'absolute', top: '100%', right: 0, marginTop: 4, background: T.overlay,
+              border: '1px solid ' + T.border, padding: '8px 12px', fontSize: 12, zIndex: 10,
               whiteSpace: 'nowrap', boxShadow: '0 2px 8px rgba(0,0,0,.15)', borderRadius: 6,
             },
           }, (() => {
@@ -127,40 +139,41 @@ window.__ModuleLoader__.load({
             return ROLES.map(([slot, role]) => {
               const st = bySlot[slot] ?? 'idle';
               return h('div', { key: slot, style: { display: 'flex', justifyContent: 'space-between', gap: 20 } },
-                h('span', { style: { fontWeight: 'bold' } }, slot),
-                h('span', { style: { color: '#555' } }, role),
-                h('span', { style: { color: st === 'running' ? '#16a34a' : '#9ca3af' } }, st === 'running' ? '运行中' : '空闲'),
+                h('span', { style: { fontWeight: 600, color: T.label } }, slot),
+                h('span', { style: { color: T.label2 } }, role),
+                h('span', { style: { color: st === 'running' ? T.success : T.idle } }, st === 'running' ? '运行中' : '空闲'),
               );
             });
           })()) : null,
         );
-        segRight = h('span', { style: { fontWeight: 'bold', color: s.pending > 0 ? '#b45309' : '#6b7280' } }, s.pending > 0
-          ? `待处理 ${s.pending}` + (s.oldestWait ? ` · 最久等待 ${s.oldestWait}` : '')
-          : '无待办');
+        segRight = h('span', { style: { fontWeight: 600, color: s.pending > 0 ? T.warn : T.label2 } },
+          s.pending > 0
+            ? `待处理 ${s.pending}` + (s.oldestWait ? ` · 最久等待 ${s.oldestWait}` : '')
+            : '无待办');
       }
 
       // 共享 tabs（可切换）+ content。
-      const tabs = h('div', { style: { display: 'flex', borderBottom: '1px solid #e5e5e5', flexShrink: 0 } },
+      const tabs = h('div', { style: { display: 'flex', borderBottom: '1px solid ' + T.border, flexShrink: 0 } },
         TABS.map((label, i) => h('span', {
           key: label,
           onClick: () => setActiveTab(i),
           style: {
-            padding: '6px 14px', fontSize: 13, cursor: 'pointer',
-            borderBottom: i === activeTab ? '2px solid #111' : '2px solid transparent',
-            fontWeight: i === activeTab ? 'bold' : 'normal',
-            color: i === activeTab ? '#111' : '#555',
+            padding: '8px 12px', fontSize: 13, cursor: 'pointer',
+            color: i === activeTab ? T.label : T.label2,
+            borderBottom: i === activeTab ? '2px solid ' + T.brand : '2px solid transparent',
+            fontWeight: i === activeTab ? 600 : 400,
           },
         }, label)),
       );
       const content = h('div', {
-        style: { padding: '40px 16px', textAlign: 'center', fontSize: 13, color: '#555', flex: 1 },
+        style: { padding: '32px 16px', textAlign: 'center', fontSize: 13, color: T.label2, flex: 1 },
       }, TAB_CONTENT[TABS[activeTab]]);
 
       return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
         h('div', {
           style: {
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '10px 16px', borderBottom: '1px solid #e5e5e5', flexShrink: 0,
+            padding: '10px 14px', borderBottom: '1px solid ' + T.border, flexShrink: 0,
           },
         }, segLeft, segMid, segRight),
         tabs,
