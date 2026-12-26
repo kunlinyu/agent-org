@@ -61,10 +61,25 @@ window.__ModuleLoader__.load({
       return { pending, oldestDays };
     }
 
+    // 检测当前会话是否为 org 项目（workspace 下有 org/layout.yml）。
+    async function isOrgProject(remote, sessionId, signal) {
+      try {
+        const listing = await remote.workspaceFiles.list(sessionId, 'org', signal);
+        if (!listing.ok || !listing.value) return false;
+        return listing.value.entries.some((e) => e.type === 'file' && e.name === 'layout.yml');
+      } catch (err) {
+        void err;
+        return false;
+      }
+    }
+
     // 状态条快照：待办走真实投影；agent 统计暂 mock（TODO step36b：接 roster + 运行态）。
     async function readStatusbar(remote, sessionId, signal) {
+      const project = await isOrgProject(remote, sessionId, signal);
+      if (!project) return { project: false };
       const { pending, oldestDays } = await readInbox(remote, sessionId, signal);
       return {
+        project: true,
         state: 'running', // TODO: 接 computeExecutionState（running/paused/silent）
         running: 3, // TODO: 接 roster 运行态计数
         idle: 7,
@@ -93,6 +108,22 @@ window.__ModuleLoader__.load({
         return h('div', { style: { padding: '40px 16px', textAlign: 'center', color: '#555' } }, '加载中…');
       }
       const s = snapshot;
+
+      if (!s.project) {
+        return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
+          h('div', { style: { display: 'flex', alignItems: 'center', padding: '10px 16px', borderBottom: '1px solid #000' } },
+            h('span', { style: { fontWeight: 'bold' } },
+              h('span', { style: { display: 'inline-block', width: 9, height: 9, border: '1px solid #000', borderRadius: '50%', background: '#888', marginRight: 6, verticalAlign: -1 } }),
+              '未检测到项目（无 org/layout.yml）',
+            ),
+          ),
+          h('div', { style: { display: 'flex', borderBottom: '1px solid #000', flexShrink: 0 } },
+            TABS.map((label, i) => h('span', { key: label, style: { padding: '6px 14px', fontSize: 13, borderRight: '1px solid #000', ...(i === 0 ? { fontWeight: 'bold', background: '#000', color: '#fff' } : {}) } }, label)),
+          ),
+          h('div', { style: { padding: '40px 16px', textAlign: 'center', fontSize: 13, color: '#555', flex: 1 } }, '各 tab 内容（阶段十~十三逐个实现，此处占位）'),
+        );
+      }
+
       const pendingText = s.pending > 0
         ? `待处理 ${s.pending}` + (s.oldestWait ? ` · 最久等待 ${s.oldestWait}` : '')
         : '无待办';
