@@ -17,3 +17,20 @@ test('statusOf：agent 不存在 → undefined（真 unknown）', () => {
   const agents = bindAgents({ agents: { get: () => undefined } })
   assert.strictEqual(agents.statusOf('ghost'), undefined)
 })
+
+test('statusOf：agent/status 事件推送状态（0.3.0-rc.4 Agent 无 status 字段）', () => {
+  let statusListener = null
+  const on = (name, listener) => {
+    if (name === 'agent/status') statusListener = listener
+    return () => {}
+  }
+  const agents = bindAgents({ agents: { get: () => ({ id: 's-rd' }) }, on })
+  // 初始无事件 → 回退 agent.status（undefined）→ idle
+  assert.strictEqual(agents.statusOf('s-rd'), 'idle')
+  // 模拟 agent/status 推送 running
+  statusListener({ agent: { id: 's-rd' }, status: 'running' })
+  assert.strictEqual(agents.statusOf('s-rd'), 'running')
+  // 再推 idle
+  statusListener({ agent: { id: 's-rd' }, status: 'idle' })
+  assert.strictEqual(agents.statusOf('s-rd'), 'idle')
+})
