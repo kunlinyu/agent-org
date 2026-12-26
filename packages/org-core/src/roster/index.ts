@@ -13,5 +13,7 @@ export {
 export type { Slot, Layout } from './layout.js'
 export { loadLayout } from './loadLayout.js'
 export type { LoadLayoutResult } from './loadLayout.js'
+export { buildRosterTree } from './tree.js'
+export type { TreeSlot, AgentStatus, DisplayState } from './tree.js'
 export { registerRosterHandle, getRosterHandle, resetRosterHandles } from './handles.js'
 export { coldResume, restoreRoster } from './restore.js'

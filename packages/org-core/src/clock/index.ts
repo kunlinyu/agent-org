@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { resolveMemberId } from '../adapter/subagent.js'
-import type { DescendantEntry } from '../roster/index.js'
+import { loadLayout, buildRosterTree, DEFAULT_LAYOUT, type DescendantEntry } from '../roster/index.js'
 import { bindCallerContext, commitWorktree, renderJson, type LocalToolDefinition } from '../shared/index.js'
 import { computeExecutionState, decideSilence, decideStall, getSyncedLayout } from './state.js'
 import { contextRatio, decideContextRestart } from '../model/context.js'
@@ -143,13 +143,27 @@ async function writeStatusSnapshot(adapters: Adapters, root: AgentRef, cwd: stri
         status: adapters.agents.statusOf(d.id) ?? 'idle',
       })),
     ]
-    const inbox = computeProjections(cwd).requests
+    const projections = computeProjections(cwd)
+    const inbox = projections.requests
+    // 编队树（Step 38-39）：layout 层级 + 角色名 + 活体状态 + 等待老板三态。
+    const loaded = loadLayout(cwd)
+    const layout = loaded.ok ? loaded.layout : DEFAULT_LAYOUT
+    const statusOf = (id: string): 'idle' | 'running' | 'unknown' => adapters.agents.statusOf(id) ?? 'unknown'
+    const tree = buildRosterTree(layout, descendants, root.id, rootStatus ?? 'unknown', statusOf, projections)
+    // 编制漂移 / 待确认草案（只读横幅，Step 39）。
+    const currentLayout = readLayoutText(cwd)
+    const synced = getSyncedLayout()
+    const drifted = synced !== undefined && currentLayout !== undefined && currentLayout !== synced
+    const hasProposal = existsSync(join(cwd, 'org', 'roster-proposed.yml'))
     const snapshot = {
       state,
       running,
       idle: descendants.length + 1 - running,
       resident: roster.length + 1,
       roles,
+      tree,
+      drifted,
+      hasProposal,
       pending: inbox.pending,
       ...(inbox.oldestWaitMs !== undefined ? { oldestWaitMs: inbox.oldestWaitMs } : {}),
     }
