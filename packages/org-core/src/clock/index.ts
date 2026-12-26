@@ -1,6 +1,6 @@
 // clock：停滞/静默/编制漂移检测（timer）+ 会话活动实时触发（session/event）+ org_clock_check 手动触发（调试/验证）。
 // 事件来源（Q2 A+B）：A=文件 mtime（org 单据最新写入，真相源/冷启动兜底）；B=session/event（实时刷新活动时间）。
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
@@ -9,6 +9,7 @@ import type { DescendantEntry } from '../roster/index.js'
 import { bindCallerContext, commitWorktree, renderJson, type LocalToolDefinition } from '../shared/index.js'
 import { computeExecutionState, decideSilence, decideStall, getSyncedLayout } from './state.js'
 import { contextRatio, decideContextRestart } from '../model/context.js'
+import { computeProjections } from '../projections/index.js'
 
 /** 可注入依赖（测试用短间隔 / 假 now / 假 mtime）。 */
 export interface ClockDeps {
@@ -121,6 +122,39 @@ async function notifyRoot(_adapters: Adapters, _root: AgentRef, message: string)
   console.log(`[org-core][clock] ${message}`)
 }
 
+/** 写状态条快照到 org/.status.json（供 client 面板读取；gitignored，best-effort）。 */
+async function writeStatusSnapshot(adapters: Adapters, root: AgentRef, cwd: string, result: ClockCheckResult): Promise<void> {
+  try {
+    const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
+    const roster = descendants.filter((d) => !(((d.path ?? '').split('/').pop() ?? '').startsWith('exec-')))
+    const rootStatus = adapters.agents.statusOf(root.id)
+    const running =
+      descendants.filter((d) => adapters.agents.statusOf(d.id) === 'running').length +
+      (rootStatus === 'running' ? 1 : 0)
+    const roles = [
+      { slot: 'lead', status: rootStatus ?? 'idle' },
+      ...roster.map((d) => ({
+        slot: (d.path ?? '').split('/').pop() ?? d.id,
+        status: adapters.agents.statusOf(d.id) ?? 'idle',
+      })),
+    ]
+    const inbox = computeProjections(cwd).requests
+    const snapshot = {
+      state: result.state,
+      running,
+      idle: descendants.length + 1 - running,
+      resident: roster.length + 1,
+      roles,
+      pending: inbox.pending,
+      ...(inbox.oldestWaitMs !== undefined ? { oldestWaitMs: inbox.oldestWaitMs } : {}),
+    }
+    mkdirSync(join(cwd, 'org'), { recursive: true })
+    writeFileSync(join(cwd, 'org', '.status.json'), JSON.stringify(snapshot))
+  } catch {
+    // 快照写入 best-effort，失败不影响检测主流程。
+  }
+}
+
 /** 执行一次停滞/静默/漂移检测（timer 与 org_clock_check 共用）。 */
 export async function runClockCheck(
   adapters: Adapters,
@@ -214,14 +248,17 @@ export function startClock(adapters: Adapters, root: AgentRef, cwd: string, deps
     state.silenced = false
   })
 
-  // A + 检测：timer 周期检查。
-  const offTimer = adapters.timer.interval(async () => {
+  // A + 检测：timer 周期检查（附带写状态条快照 org/.status.json）。
+  const tick = async (): Promise<void> => {
     try {
-      await runClockCheck(adapters, root, cwd, state, deps)
+      const result = await runClockCheck(adapters, root, cwd, state, deps)
+      await writeStatusSnapshot(adapters, root, cwd, result)
     } catch {
       // 检测失败不抛出（timer 回调内静默）。
     }
-  }, intervalMs)
+  }
+  const offTimer = adapters.timer.interval(tick, intervalMs)
+  void tick()
 
   return {
     dispose() {
@@ -273,6 +310,7 @@ function definitionClockCheck(adapters: Adapters): LocalToolDefinition {
       const a = args as { thresholdMs?: number }
       const thresholdMs = typeof a.thresholdMs === 'number' ? a.thresholdMs : 0
       const r = await runClockCheck(adapters, root, ctx.cwd, state, { thresholdMs })
+      await writeStatusSnapshot(adapters, root, ctx.cwd, r)
       const message = r.contextOverflow
         ? (r.contextMessage ?? '上下文溢出')
         : r.drifted
