@@ -1,6 +1,9 @@
 // clock 契约测试：整体执行状态投影 + 停滞/静默/漂移判定 + startClock 集成。
 import { test } from 'node:test'
 import assert from 'node:assert'
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import {
   startClock,
   computeExecutionState,
@@ -149,4 +152,27 @@ test('session/event 刷新活动时间，避免误报停滞', async () => {
   await a.state.interval() // idleMs = 0，不 stall
   assert.strictEqual(a.state.pm.length, 0)
   clock.dispose()
+})
+
+test('session/event 触发快照近实时刷新（节流后写新状态）', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'org-clock-'))
+  const t = { value: 0 }
+  const a = makeAdapters(['idle'])
+  markSyncedLayout('layout: A')
+  const clock = startClock(a, ROOT, tmp, makeDeps(t))
+
+  // 等初始 tick 写完快照（state=paused）。
+  await new Promise((resolve) => setTimeout(resolve, 10))
+
+  // 变 running + 时间越过 2s 节流 → onEvent 近实时刷新快照。
+  a.state.statuses = ['running']
+  t.value = 3000
+  a.state.onEvent()
+  await new Promise((resolve) => setTimeout(resolve, 10))
+
+  const snap = JSON.parse(readFileSync(join(tmp, 'org', '.status.json'), 'utf8'))
+  assert.strictEqual(snap.state, 'running')
+  assert.strictEqual(snap.running, 1)
+  clock.dispose()
+  rmSync(tmp, { recursive: true, force: true })
 })

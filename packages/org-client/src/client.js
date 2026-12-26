@@ -144,11 +144,14 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         let alive = true;
         const controller = new AbortController();
-        (async () => {
+        const load = async () => {
           const s = await readStatusbar(remoteRef, sessionId, controller.signal);
           if (alive) setSnapshot(s);
-        })().catch(() => {});
-        return () => { alive = false; controller.abort(); };
+        };
+        load().catch(() => {});
+        // 近实时：每 5s 轮询快照，配合 org-core 的 session/event 触发刷新。
+        const timer = setInterval(() => { load().catch(() => {}); }, 5000);
+        return () => { alive = false; controller.abort(); clearInterval(timer); };
       }, [sessionId]);
 
       if (snapshot === null) {
@@ -214,7 +217,10 @@ window.__ModuleLoader__.load({
           onClick: () => setActiveTab(i),
         }, label)),
       );
-      const content = h('div', { className: 'org-content' }, TAB_CONTENT[TABS[activeTab]]);
+      let contentText = TAB_CONTENT[TABS[activeTab]];
+      if (!s.project) contentText = '未检测到项目（无 org/layout.yml）';
+      else if (!s.ready) contentText = '等待状态快照…';
+      const content = h('div', { className: 'org-content' }, contentText);
 
       return h('div', { className: 'org-overview' },
         h('style', null, CSS),
