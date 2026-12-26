@@ -12,6 +12,11 @@ window.__ModuleLoader__.load({
     const STATE_LABEL = { running: '运行中', paused: '全面暂停', silent: '静默' };
     const STATE_DOT = { running: '#000', paused: '#fff', silent: '#888' };
     const TABS = ['编队/状态', '看板', '收件箱', '成本'];
+    // 常驻槽位（与 org-core DEFAULT_LAYOUT 一致；Step 37 悬停角色明细的静态占位，真实 per-role 状态待接 roster）。
+    const ROLES = [
+      ['lead', 'HRD'], ['rd', '研发总监'], ['pm', '项目经理'], ['prd', '产品经理'],
+      ['compliance', '规范检察员'], ['hr', 'HR'], ['arch', '架构师'], ['verify', '校验者'], ['tester', '运行测试员'],
+    ];
 
     // 解析 org 请求单 YAML frontmatter：提取 status / createdAt（够用即可，不做完整 YAML）。
     function parseRequestFrontmatter(text) {
@@ -72,6 +77,7 @@ window.__ModuleLoader__.load({
     function OverviewBody(props) {
       const { sessionId } = props;
       const [snapshot, setSnapshot] = React.useState(null);
+      const [statsHover, setStatsHover] = React.useState(false);
 
       React.useEffect(() => {
         let alive = true;
@@ -110,7 +116,23 @@ window.__ModuleLoader__.load({
             }),
             STATE_LABEL[s.state] || s.state,
           ),
-          h('span', null, `运行中 ${s.running} · 空闲 ${s.idle}（共 ${s.resident} 常驻）`),
+          h('span', {
+            style: { position: 'relative', cursor: 'default' },
+            onMouseEnter: () => setStatsHover(true),
+            onMouseLeave: () => setStatsHover(false),
+          },
+            `运行中 ${s.running} · 空闲 ${s.idle}（共 ${s.resident} 常驻）`,
+            statsHover ? h('div', {
+              style: {
+                position: 'absolute', top: '100%', right: 0, marginTop: 4, background: '#fff',
+                border: '1px solid #000', padding: '8px 12px', fontSize: 12, zIndex: 10,
+                whiteSpace: 'nowrap', boxShadow: '0 1px 4px rgba(0,0,0,.2)',
+              },
+            }, ROLES.map(([slot, role]) => h('div', { key: slot, style: { display: 'flex', justifyContent: 'space-between', gap: 20 } },
+              h('span', { style: { fontWeight: 'bold' } }, slot),
+              h('span', { style: { color: '#555' } }, role),
+            ))) : null,
+          ),
           h('span', { style: { fontWeight: 'bold' } }, pendingText),
         ),
         h('div', { style: { display: 'flex', borderBottom: '1px solid #000', flexShrink: 0 } },
