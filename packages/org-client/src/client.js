@@ -1,5 +1,5 @@
 // org-client Client half：DSH 右侧边栏「总览」tab（阶段九 · 状态条界面）。
-// Step 34/35 通道 + 骨架；Step 36 真实待办数据（org/requests）；Step 37 组件交互。
+// Step 34/35 通道 + 骨架；Step 36 数据出口（org-core 快照）；Step 37 组件（配色 + 交互）。
 window.__ModuleLoader__.load({
   id: '@local/org-client',
   factory(require) {
@@ -10,9 +10,17 @@ window.__ModuleLoader__.load({
     const ORG_KIND = 'org-overview';
 
     const STATE_LABEL = { running: '运行中', paused: '全面暂停', silent: '静默' };
-    const STATE_DOT = { running: '#000', paused: '#fff', silent: '#888' };
+    // 原型约定：运行中 = 绿、全面暂停 = 黄、静默 = 灰。
+    const STATE_DOT = { running: '#16a34a', paused: '#f59e0b', silent: '#9ca3af' };
     const TABS = ['编队/状态', '看板', '收件箱', '成本'];
-    // 常驻槽位（与 org-core DEFAULT_LAYOUT 一致；Step 37 悬停角色明细的静态占位，真实 per-role 状态待接 roster）。
+    // 各 tab 占位内容（阶段十~十三逐个实现）。
+    const TAB_CONTENT = {
+      '编队/状态': '目录树（阶段十，Step 38–40 实现）',
+      '看板': '需求 / 任务 / 报告（阶段十一，Step 41–44 实现）',
+      '收件箱': '邮箱式收件箱（阶段十二，Step 45–48 实现）',
+      '成本': '成本总览 + 明细（阶段十三，Step 49–50 实现）',
+    };
+    // 常驻槽位（与 org-core DEFAULT_LAYOUT 一致，用于悬停角色明细的角色名映射）。
     const ROLES = [
       ['lead', 'HRD'], ['rd', '研发总监'], ['pm', '项目经理'], ['prd', '产品经理'],
       ['compliance', '规范检察员'], ['hr', 'HR'], ['arch', '架构师'], ['verify', '校验者'], ['tester', '运行测试员'],
@@ -30,7 +38,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    // Step 36b：读 org-core 写的状态条快照 org/.status.json（单文件，零 client 侧重算）。
+    // Step 36：读 org-core 写的状态条快照 org/.status.json（单文件，零 client 侧重算）。
     async function readStatusbar(remote, sessionId, signal) {
       const project = await isOrgProject(remote, sessionId, signal);
       if (!project) return { project: false };
@@ -51,6 +59,7 @@ window.__ModuleLoader__.load({
         running: snap.running ?? 0,
         idle: snap.idle ?? 0,
         resident: snap.resident ?? 0,
+        roles: snap.roles ?? [],
         pending: snap.pending ?? 0,
         oldestWait: oldestMs === null ? null : Math.max(0, Math.floor(oldestMs / 86400000)) + ' 天',
       };
@@ -60,6 +69,7 @@ window.__ModuleLoader__.load({
       const { sessionId } = props;
       const [snapshot, setSnapshot] = React.useState(null);
       const [statsHover, setStatsHover] = React.useState(false);
+      const [activeTab, setActiveTab] = React.useState(0);
 
       React.useEffect(() => {
         let alive = true;
@@ -76,94 +86,83 @@ window.__ModuleLoader__.load({
       }
       const s = snapshot;
 
+      const dot = (color) => h('span', {
+        style: {
+          display: 'inline-block', width: 10, height: 10, borderRadius: '50%',
+          background: color, marginRight: 6, verticalAlign: -1,
+        },
+      });
+
+      // 状态条三段（按 project / ready 分支）。
+      let segLeft, segMid, segRight;
       if (!s.project) {
-        return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
-          h('div', { style: { display: 'flex', alignItems: 'center', padding: '10px 16px', borderBottom: '1px solid #000' } },
-            h('span', { style: { fontWeight: 'bold' } },
-              h('span', { style: { display: 'inline-block', width: 9, height: 9, border: '1px solid #000', borderRadius: '50%', background: '#888', marginRight: 6, verticalAlign: -1 } }),
-              '未检测到项目（无 org/layout.yml）',
-            ),
-          ),
-          h('div', { style: { display: 'flex', borderBottom: '1px solid #000', flexShrink: 0 } },
-            TABS.map((label, i) => h('span', { key: label, style: { padding: '6px 14px', fontSize: 13, borderRight: '1px solid #000', ...(i === 0 ? { fontWeight: 'bold', background: '#000', color: '#fff' } : {}) } }, label)),
-          ),
-          h('div', { style: { padding: '40px 16px', textAlign: 'center', fontSize: 13, color: '#555', flex: 1 } }, '各 tab 内容（阶段十~十三逐个实现，此处占位）'),
+        segLeft = h('span', { style: { fontWeight: 'bold' } }, dot('#9ca3af'), '未检测到项目（无 org/layout.yml）');
+        segMid = null;
+        segRight = null;
+      } else if (!s.ready) {
+        segLeft = h('span', { style: { fontWeight: 'bold' } }, dot('#9ca3af'), '等待状态快照…');
+        segMid = null;
+        segRight = null;
+      } else {
+        segLeft = h('span', { style: { fontWeight: 'bold' } },
+          dot(STATE_DOT[s.state] || '#9ca3af'),
+          STATE_LABEL[s.state] || s.state);
+        segMid = h('span', {
+          style: { position: 'relative', cursor: 'default' },
+          onMouseEnter: () => setStatsHover(true),
+          onMouseLeave: () => setStatsHover(false),
+        },
+          `运行中 ${s.running} · 空闲 ${s.idle}（共 ${s.resident} 常驻）`,
+          statsHover ? h('div', {
+            style: {
+              position: 'absolute', top: '100%', right: 0, marginTop: 4, background: '#fff',
+              border: '1px solid #e5e5e5', padding: '8px 12px', fontSize: 12, zIndex: 10,
+              whiteSpace: 'nowrap', boxShadow: '0 2px 8px rgba(0,0,0,.15)', borderRadius: 6,
+            },
+          }, (() => {
+            const bySlot = {};
+            s.roles.forEach((r) => { bySlot[r.slot] = r.status; });
+            return ROLES.map(([slot, role]) => {
+              const st = bySlot[slot] ?? 'idle';
+              return h('div', { key: slot, style: { display: 'flex', justifyContent: 'space-between', gap: 20 } },
+                h('span', { style: { fontWeight: 'bold' } }, slot),
+                h('span', { style: { color: '#555' } }, role),
+                h('span', { style: { color: st === 'running' ? '#16a34a' : '#9ca3af' } }, st === 'running' ? '运行中' : '空闲'),
+              );
+            });
+          })()) : null,
         );
+        segRight = h('span', { style: { fontWeight: 'bold' } }, s.pending > 0
+          ? `待处理 ${s.pending}` + (s.oldestWait ? ` · 最久等待 ${s.oldestWait}` : '')
+          : '无待办');
       }
 
-      if (!s.ready) {
-        return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
-          h('div', { style: { display: 'flex', alignItems: 'center', padding: '10px 16px', borderBottom: '1px solid #000' } },
-            h('span', { style: { fontWeight: 'bold' } },
-              h('span', { style: { display: 'inline-block', width: 9, height: 9, border: '1px solid #000', borderRadius: '50%', background: '#888', marginRight: 6, verticalAlign: -1 } }),
-              '等待状态快照…',
-            ),
-          ),
-        );
-      }
+      // 共享 tabs（可切换）+ content。
+      const tabs = h('div', { style: { display: 'flex', borderBottom: '1px solid #e5e5e5', flexShrink: 0 } },
+        TABS.map((label, i) => h('span', {
+          key: label,
+          onClick: () => setActiveTab(i),
+          style: {
+            padding: '6px 14px', fontSize: 13, cursor: 'pointer',
+            borderBottom: i === activeTab ? '2px solid #111' : '2px solid transparent',
+            fontWeight: i === activeTab ? 'bold' : 'normal',
+            color: i === activeTab ? '#111' : '#555',
+          },
+        }, label)),
+      );
+      const content = h('div', {
+        style: { padding: '40px 16px', textAlign: 'center', fontSize: 13, color: '#555', flex: 1 },
+      }, TAB_CONTENT[TABS[activeTab]]);
 
-      const pendingText = s.pending > 0
-        ? `待处理 ${s.pending}` + (s.oldestWait ? ` · 最久等待 ${s.oldestWait}` : '')
-        : '无待办';
-
-      return h(
-        'div',
-        { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
+      return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
         h('div', {
           style: {
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '10px 16px', borderBottom: '1px solid #000', flexShrink: 0,
+            padding: '10px 16px', borderBottom: '1px solid #e5e5e5', flexShrink: 0,
           },
-        },
-          h('span', { style: { fontWeight: 'bold' } },
-            h('span', {
-              style: {
-                display: 'inline-block', width: 9, height: 9, border: '1px solid #000',
-                borderRadius: '50%', background: STATE_DOT[s.state] || '#000',
-                marginRight: 6, verticalAlign: -1,
-              },
-            }),
-            STATE_LABEL[s.state] || s.state,
-          ),
-          h('span', {
-            style: { position: 'relative', cursor: 'default' },
-            onMouseEnter: () => setStatsHover(true),
-            onMouseLeave: () => setStatsHover(false),
-          },
-            `运行中 ${s.running} · 空闲 ${s.idle}（共 ${s.resident} 常驻）`,
-            statsHover ? h('div', {
-              style: {
-                position: 'absolute', top: '100%', right: 0, marginTop: 4, background: '#fff',
-                border: '1px solid #000', padding: '8px 12px', fontSize: 12, zIndex: 10,
-                whiteSpace: 'nowrap', boxShadow: '0 1px 4px rgba(0,0,0,.2)',
-              },
-            }, (() => {
-              const bySlot = {};
-              (s.roles || []).forEach((r) => { bySlot[r.slot] = r.status; });
-              return ROLES.map(([slot, role]) => {
-                const st = bySlot[slot] ?? 'idle';
-                return h('div', { key: slot, style: { display: 'flex', justifyContent: 'space-between', gap: 20 } },
-                  h('span', { style: { fontWeight: 'bold' } }, slot),
-                  h('span', { style: { color: '#555' } }, role),
-                  h('span', { style: { color: st === 'running' ? '#000' : '#888' } }, st === 'running' ? '运行中' : '空闲'),
-                );
-              });
-            })()) : null,
-          ),
-          h('span', { style: { fontWeight: 'bold' } }, pendingText),
-        ),
-        h('div', { style: { display: 'flex', borderBottom: '1px solid #000', flexShrink: 0 } },
-          TABS.map((label, i) => h('span', {
-            key: label,
-            style: {
-              padding: '6px 14px', fontSize: 13, borderRight: '1px solid #000',
-              ...(i === 0 ? { fontWeight: 'bold', background: '#000', color: '#fff' } : {}),
-            },
-          }, label)),
-        ),
-        h('div', {
-          style: { padding: '40px 16px', textAlign: 'center', fontSize: 13, color: '#555', flex: 1 },
-        }, '各 tab 内容（阶段十~十三逐个实现，此处占位）'),
+        }, segLeft, segMid, segRight),
+        tabs,
+        content,
       );
     }
 
