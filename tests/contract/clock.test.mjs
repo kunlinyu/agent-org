@@ -154,25 +154,25 @@ test('session/event 刷新活动时间，避免误报停滞', async () => {
   clock.dispose()
 })
 
-test('session/event 触发快照近实时刷新（节流后写新状态）', async () => {
+test('session/event 触发快照刷新（节流 + 写文件派生快照：silenced + tree）', async () => {
   const tmp = mkdtempSync(join(tmpdir(), 'org-clock-'))
   const t = { value: 0 }
   const a = makeAdapters(['idle'])
   markSyncedLayout('layout: A')
   const clock = startClock(a, ROOT, tmp, makeDeps(t))
 
-  // 等初始 tick 写完快照（state=paused）。
+  // 等初始 tick 写完快照。
   await new Promise((resolve) => setTimeout(resolve, 10))
 
-  // 变 running + 时间越过 2s 节流 → onEvent 近实时刷新快照。
-  a.state.statuses = ['running']
+  // 时间越过 2s 节流 → onEvent 触发快照刷新（活体状态已不在快照里，这里验证文件派生快照重写成功）。
   t.value = 3000
   a.state.onEvent()
   await new Promise((resolve) => setTimeout(resolve, 10))
 
   const snap = JSON.parse(readFileSync(join(tmp, 'org', '.status.json'), 'utf8'))
-  assert.strictEqual(snap.state, 'running')
-  assert.strictEqual(snap.running, 1)
+  assert.strictEqual(snap.silenced, false)
+  assert.strictEqual(snap.tree.slot, 'lead')
+  assert.strictEqual(snap.tree.role, 'HRD')
   clock.dispose()
   rmSync(tmp, { recursive: true, force: true })
 })

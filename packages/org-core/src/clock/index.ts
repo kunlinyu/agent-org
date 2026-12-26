@@ -125,42 +125,24 @@ async function notifyRoot(_adapters: Adapters, _root: AgentRef, message: string)
 /** 状态条快照实时刷新的最小间隔（session/event 触发时节流，避免每个事件都写盘）。 */
 const SNAPSHOT_MIN_INTERVAL_MS = 2000
 
-/** 写状态条快照到 org/.status.json（供 client 面板读取；gitignored，best-effort）。silenced=true 时记静默态。 */
+/** 写状态条快照到 org/.status.json（供 client 面板读取；gitignored，best-effort）。
+ * 只含文件派生的状态（静默/待办/漂移/草案 + 编队树结构与 waiting 标记）；活体 running/idle 由 client useSessionStatus 读。 */
 async function writeStatusSnapshot(adapters: Adapters, root: AgentRef, cwd: string, silenced: boolean): Promise<void> {
   try {
     const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
-    const roster = descendants.filter((d) => !(((d.path ?? '').split('/').pop() ?? '').startsWith('exec-')))
-    const rootStatus = adapters.agents.statusOf(root.id)
-    const running =
-      descendants.filter((d) => adapters.agents.statusOf(d.id) === 'running').length +
-      (rootStatus === 'running' ? 1 : 0)
-    const statuses = descendants.map((d) => adapters.agents.statusOf(d.id))
-    const state = silenced ? 'silenced' : computeExecutionState(statuses)
-    const roles = [
-      { slot: 'lead', status: rootStatus ?? 'idle' },
-      ...roster.map((d) => ({
-        slot: (d.path ?? '').split('/').pop() ?? d.id,
-        status: adapters.agents.statusOf(d.id) ?? 'idle',
-      })),
-    ]
     const projections = computeProjections(cwd)
     const inbox = projections.requests
-    // 编队树（Step 38-39）：layout 层级 + 角色名 + 活体状态 + 等待老板三态。
+    // 编队树（Step 38-39）：layout 层级 + 角色名 + sessionId + waiting 标记（等待老板）。
     const loaded = loadLayout(cwd)
     const layout = loaded.ok ? loaded.layout : DEFAULT_LAYOUT
-    const statusOf = (id: string): 'idle' | 'running' | 'unknown' => adapters.agents.statusOf(id) ?? 'unknown'
-    const tree = buildRosterTree(layout, descendants, root.id, rootStatus ?? 'unknown', statusOf, projections)
+    const tree = buildRosterTree(layout, descendants, root.id, projections)
     // 编制漂移 / 待确认草案（只读横幅，Step 39）。
     const currentLayout = readLayoutText(cwd)
     const synced = getSyncedLayout()
     const drifted = synced !== undefined && currentLayout !== undefined && currentLayout !== synced
     const hasProposal = existsSync(join(cwd, 'org', 'roster-proposed.yml'))
     const snapshot = {
-      state,
-      running,
-      idle: descendants.length + 1 - running,
-      resident: roster.length + 1,
-      roles,
+      silenced,
       tree,
       drifted,
       hasProposal,

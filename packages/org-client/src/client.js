@@ -9,12 +9,12 @@ window.__ModuleLoader__.load({
     const ORG_ID = '@local/org-client';
     const ORG_KIND = 'org-overview';
 
-    const STATE_LABEL = { running: '运行中', paused: '全面暂停', silent: '静默' };
-    // 状态点颜色：运行中=success、全面暂停=warn、静默/空闲=idle（这三色是官方 alias token）。
+    const STATE_LABEL = { running: '运行中', paused: '全面暂停', silenced: '静默' };
+    // 状态点颜色：运行中=success、全面暂停=warn、静默=idle（这三色是官方 alias token）。
     const STATE_COLOR = {
       running: 'var(--dsw-alias-state-success-primary)',
       paused: 'var(--dsw-alias-state-warn-primary)',
-      silent: 'var(--dsw-alias-state-idle-primary)',
+      silenced: 'var(--dsw-alias-state-idle-primary)',
     };
     const TABS = ['编队/状态', '看板', '收件箱', '成本'];
     // 各 tab 占位内容（阶段十~十三逐个实现）。
@@ -24,12 +24,6 @@ window.__ModuleLoader__.load({
       '收件箱': '邮箱式收件箱（阶段十二，Step 45–48 实现）',
       '成本': '成本总览 + 明细（阶段十三，Step 49–50 实现）',
     };
-    // 常驻槽位（与 org-core DEFAULT_LAYOUT 一致，用于悬停角色明细的角色名映射）。
-    const ROLES = [
-      ['lead', 'HRD'], ['rd', '研发总监'], ['pm', '项目经理'], ['prd', '产品经理'],
-      ['compliance', '规范检察员'], ['hr', 'HR'], ['arch', '架构师'], ['verify', '校验者'], ['tester', '运行测试员'],
-    ];
-
     // 样式：对齐 DSH 原生（dockkit chip + 主题 token），前缀 org- 防碰撞。
     const CSS = `
 .org-overview { display: flex; flex-direction: column; height: 100%; min-height: 0; }
@@ -108,7 +102,15 @@ window.__ModuleLoader__.load({
       }
     }
 
-    // 读 org-core 写的状态条快照 org/.status.json（单文件，零 client 侧重算）。
+    // 展平编队树 → 节点列表（含 sessionId）。
+    function flattenTree(node, out = []) {
+      if (!node) return out;
+      out.push(node);
+      for (const c of node.children || []) flattenTree(c, out);
+      return out;
+    }
+
+    // 读 org-core 写的状态条快照 org/.status.json（只含文件派生状态；活体 running 走 useSessionStatus）。
     async function readStatusbar(remote, sessionId, signal) {
       const project = await isOrgProject(remote, sessionId, signal);
       if (!project) return { project: false };
@@ -125,18 +127,18 @@ window.__ModuleLoader__.load({
       return {
         project: true,
         ready: true,
-        state: snap.state,
-        running: snap.running ?? 0,
-        idle: snap.idle ?? 0,
-        resident: snap.resident ?? 0,
-        roles: snap.roles ?? [],
+        silenced: snap.silenced === true,
+        tree: snap.tree ?? null,
+        drifted: snap.drifted === true,
+        hasProposal: snap.hasProposal === true,
         pending: snap.pending ?? 0,
         oldestWait: oldestMs === null ? null : Math.max(0, Math.floor(oldestMs / 86400000)) + ' 天',
       };
     }
 
     function OverviewBody(props) {
-      const { sessionId } = props;
+      const { sessionId, useSessionStatus } = props;
+      const statuses = useSessionStatus();
       const [snapshot, setSnapshot] = React.useState(null);
       const [statsHover, setStatsHover] = React.useState(false);
       const [activeTab, setActiveTab] = React.useState(0);
@@ -149,7 +151,7 @@ window.__ModuleLoader__.load({
           if (alive) setSnapshot(s);
         };
         load().catch(() => {});
-        // 近实时：每 5s 轮询快照，配合 org-core 的 session/event 触发刷新。
+        // 近实时：每 5s 轮询快照（文件派生数据）；活体 running 由 useSessionStatus 订阅，无需轮询。
         const timer = setInterval(() => { load().catch(() => {}); }, 5000);
         return () => { alive = false; controller.abort(); clearInterval(timer); };
       }, [sessionId]);
@@ -168,37 +170,40 @@ window.__ModuleLoader__.load({
       let segLeft, segMid, segRight;
       if (!s.project) {
         segLeft = h('span', { className: 'org-statusbar__strong' },
-          dot(STATE_COLOR.silent), '未检测到项目（无 org/layout.yml）');
+          dot(STATE_COLOR.silenced), '未检测到项目（无 org/layout.yml）');
         segMid = null;
         segRight = null;
       } else if (!s.ready) {
         segLeft = h('span', { className: 'org-statusbar__strong' },
-          dot(STATE_COLOR.silent), '等待状态快照…');
+          dot(STATE_COLOR.silenced), '等待状态快照…');
         segMid = null;
         segRight = null;
       } else {
-        const stateColor = STATE_COLOR[s.state] || STATE_COLOR.silent;
+        // 活体 running 从 useSessionStatus 读（IPC）；文件只给结构 + 静默 + 待办。
+        const nodes = flattenTree(s.tree);
+        const runningCount = nodes.filter((n) => statuses.get(n.sessionId)?.running === true).length;
+        const residentNodes = nodes.filter((n) => !n.slot.startsWith('exec-'));
+        const residentCount = residentNodes.length;
+        const idleCount = nodes.length - runningCount;
+        const state = runningCount > 0 ? 'running' : (s.silenced ? 'silenced' : 'paused');
+        const stateColor = STATE_COLOR[state] || STATE_COLOR.silenced;
         segLeft = h('span', { className: 'org-statusbar__strong', style: { color: stateColor } },
-          dot(stateColor), STATE_LABEL[s.state] || s.state);
+          dot(stateColor), STATE_LABEL[state] || state);
         segMid = h('span', {
           className: 'org-statusbar__mid',
           onMouseEnter: () => setStatsHover(true),
           onMouseLeave: () => setStatsHover(false),
         },
-          `运行中 ${s.running} · 空闲 ${s.idle}（共 ${s.resident} 常驻）`,
-          statsHover ? h('div', { className: 'org-popover' }, (() => {
-            const bySlot = {};
-            s.roles.forEach((r) => { bySlot[r.slot] = r.status; });
-            return ROLES.map(([slot, role]) => {
-              const st = bySlot[slot] ?? 'idle';
-              return h('div', { key: slot, className: 'org-popover__row' },
-                h('span', { className: 'org-statusbar__strong' }, slot),
-                h('span', { className: 'org-statusbar__muted' }, role),
-                h('span', { style: { color: st === 'running' ? STATE_COLOR.running : 'var(--dsw-alias-label-secondary)' } },
-                  st === 'running' ? '运行中' : '空闲'),
-              );
-            });
-          })()) : null,
+          `运行中 ${runningCount} · 空闲 ${idleCount}（共 ${residentCount} 常驻）`,
+          statsHover ? h('div', { className: 'org-popover' }, residentNodes.map((node) => {
+            const running = statuses.get(node.sessionId)?.running === true;
+            return h('div', { key: node.slot, className: 'org-popover__row' },
+              h('span', { className: 'org-statusbar__strong' }, node.slot),
+              h('span', { className: 'org-statusbar__muted' }, node.role),
+              h('span', { style: { color: running ? STATE_COLOR.running : 'var(--dsw-alias-label-secondary)' } },
+                running ? '运行中' : '空闲'),
+            );
+          })) : null,
         );
         segRight = h('span', {
           className: 'org-statusbar__strong',

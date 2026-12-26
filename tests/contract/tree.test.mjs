@@ -1,4 +1,4 @@
-// roster/tree 单元测试：编队树投影（Step 38-39）——层级 + 角色 + exec-* + display 三态。
+// roster/tree 单元测试：编队树投影（Step 38-39）——层级 + 角色 + sessionId + exec-* + waiting 标记。
 import { test } from 'node:test'
 import assert from 'node:assert'
 import { buildRosterTree } from '../../packages/org-core/dist/roster/tree.js'
@@ -21,18 +21,17 @@ function flat(node, out = []) {
   return out
 }
 
-test('编队树：root=lead·HRD + 常驻槽位层级 + 角色名', () => {
+test('编队树：root=lead·HRD + 常驻槽位层级 + 角色名 + sessionId', () => {
   const descendants = [
     { id: 's-rd', path: 'rd', parentId: 'root', depth: 1 },
     { id: 's-pm', path: 'pm', parentId: 'root', depth: 1 },
     { id: 's-arch', path: 'rd/arch', parentId: 's-rd', depth: 2 },
   ]
-  const statusOf = (id) => ({ 's-rd': 'idle', 's-pm': 'running', 's-arch': 'idle' }[id] ?? 'unknown')
-  const tree = buildRosterTree(LAYOUT, descendants, 'root', 'running', statusOf, EMPTY)
-
+  const tree = buildRosterTree(LAYOUT, descendants, 'root', EMPTY)
   assert.strictEqual(tree.slot, 'lead')
   assert.strictEqual(tree.role, 'HRD')
   assert.strictEqual(tree.depth, 0)
+  assert.strictEqual(tree.sessionId, 'root')
   assert.strictEqual(tree.children.length, 2) // rd, pm
   const rd = tree.children.find((c) => c.slot === 'rd')
   assert.strictEqual(rd.role, '研发总监')
@@ -48,7 +47,7 @@ test('编队树：exec-* 动态执行者挂到父槽位（role=执行者）', ()
     { id: 's-rd', path: 'rd', parentId: 'root', depth: 1 },
     { id: 's-exec', path: 'rd/exec-a', parentId: 's-rd', depth: 2 },
   ]
-  const tree = buildRosterTree(LAYOUT, descendants, 'root', 'idle', () => 'idle', EMPTY)
+  const tree = buildRosterTree(LAYOUT, descendants, 'root', EMPTY)
   const rd = tree.children.find((c) => c.slot === 'rd')
   const exec = rd.children.find((c) => c.slot === 'exec-a')
   assert.ok(exec, 'exec-a 应挂在 rd 下')
@@ -57,30 +56,27 @@ test('编队树：exec-* 动态执行者挂到父槽位（role=执行者）', ()
   assert.strictEqual(exec.sessionId, 's-exec')
 })
 
-test('编队树：未 spawn 的常驻槽位 status=unknown、sessionId 缺失', () => {
+test('编队树：未 spawn 的常驻槽位 sessionId 缺失', () => {
   const descendants = [{ id: 's-rd', path: 'rd', parentId: 'root', depth: 1 }]
-  const tree = buildRosterTree(LAYOUT, descendants, 'root', 'idle', () => 'idle', EMPTY)
+  const tree = buildRosterTree(LAYOUT, descendants, 'root', EMPTY)
   const pm = tree.children.find((c) => c.slot === 'pm')
-  assert.strictEqual(pm.status, 'unknown')
   assert.strictEqual(pm.sessionId, undefined)
 })
 
-test('编队树：display 三态（running / waiting / idle）', () => {
+test('编队树：waiting 标记（pending 请示 ∨ waitingUser 任务）', () => {
   const descendants = [
     { id: 's-rd', path: 'rd', parentId: 'root', depth: 1 },
     { id: 's-pm', path: 'pm', parentId: 'root', depth: 1 },
     { id: 's-arch', path: 'rd/arch', parentId: 's-rd', depth: 2 },
   ]
-  const statusOf = (id) => ({ 's-rd': 'running', 's-pm': 'idle', 's-arch': 'idle' }[id] ?? 'unknown')
-  // pm 有 pending 请示（originSlot=pm）→ 等待老板；arch 是 waitingUser 任务 currentAssignee → 等待老板。
   const projections = {
     requests: { rows: [{ pending: true, originSlot: 'pm' }] },
     business: { tasks: [{ status: 'waitingUser', currentAssignee: 's-arch' }] },
   }
-  const tree = buildRosterTree(LAYOUT, descendants, 'root', 'running', statusOf, projections)
+  const tree = buildRosterTree(LAYOUT, descendants, 'root', projections)
   const bySlot = Object.fromEntries(flat(tree).map((n) => [n.slot, n]))
-  assert.strictEqual(bySlot.lead.display, 'running')
-  assert.strictEqual(bySlot.rd.display, 'running')
-  assert.strictEqual(bySlot.pm.display, 'waiting') // pending 请示
-  assert.strictEqual(bySlot.arch.display, 'waiting') // waitingUser 任务
+  assert.strictEqual(bySlot.lead.waiting, false)
+  assert.strictEqual(bySlot.rd.waiting, false)
+  assert.strictEqual(bySlot.pm.waiting, true) // pending 请示
+  assert.strictEqual(bySlot.arch.waiting, true) // waitingUser 任务
 })

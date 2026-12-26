@@ -1,12 +1,9 @@
 // roster/tree：编队树投影（阶段十 Step 38-39）。
-// 从 layout（层级 + 角色名）+ 活体 descendants（sessionId + 状态，含 exec-*）+ 投影（等待老板判定）派生嵌套树。
-// 纯派生，不建第二份存储；可重复计算、幂等。
+// 从 layout（层级 + 角色名）+ 活体 descendants（sessionId，含 exec-*）+ 投影（等待老板判定）派生嵌套树。
+// 只含「结构 + 文件派生的 waiting 标记」；活体 running/idle 由 client 用 useSessionStatus 读（不落这里）。
 import { ROOT_SLOT, type Layout } from './layout.js'
 import type { DescendantEntry } from './ensureRoster.js'
 import type { Projections } from '../projections/index.js'
-
-export type AgentStatus = 'idle' | 'running' | 'unknown'
-export type DisplayState = 'idle' | 'running' | 'waiting'
 
 export interface TreeSlot {
   /** 槽位 id：root=lead，常驻槽位/执行者为其 id。 */
@@ -16,10 +13,8 @@ export interface TreeSlot {
   depth: number
   /** 活体会话 id（未 spawn 的槽位为 undefined）。 */
   sessionId?: string
-  /** 实时状态（未 spawn = unknown）。 */
-  status: AgentStatus
-  /** 展示态（§7.1）：运行中 / 等待老板 / 空闲。 */
-  display: DisplayState
+  /** 是否「等待老板」（文件派生：该槽位有 pending 请示 ∨ 该会话是 waitingUser 任务 currentAssignee）。 */
+  waiting: boolean
   children: TreeSlot[]
 }
 
@@ -38,27 +33,23 @@ function parentSlotOf(path: string): string | undefined {
 }
 
 /**
- * 派生编队树。
+ * 派生编队树（结构 + waiting 标记）。
  * @param layout 编制表（常驻槽位层级 + 角色名）。
  * @param descendants 活体子代理（listDescendants），含 exec-*。
  * @param rootId 树根（lead/HRD）会话 id。
- * @param rootStatus 树根实时状态。
- * @param statusOf 活体 agent 状态读取。
  * @param projections 投影（requests/business），供「等待老板」判定。
  */
 export function buildRosterTree(
   layout: Layout,
   descendants: readonly DescendantEntry[],
   rootId: string,
-  rootStatus: AgentStatus,
-  statusOf: (id: string) => AgentStatus,
   projections: Projections,
 ): TreeSlot {
-  // 活体映射：槽位 id → { sessionId, status }（path 最后一段 = 槽位 id）。
-  const live = new Map<string, { sessionId: string; status: AgentStatus }>()
+  // 活体映射：槽位 id → sessionId（path 最后一段 = 槽位 id）。
+  const liveSession = new Map<string, string>()
   for (const d of descendants) {
     const slot = d.path ? lastSegment(d.path) : d.id
-    live.set(slot, { sessionId: d.id, status: statusOf(d.id) })
+    liveSession.set(slot, d.id)
   }
 
   const bySlot = new Map<string, TreeSlot>()
@@ -67,22 +58,19 @@ export function buildRosterTree(
     role: ROOT_ROLE,
     depth: 0,
     sessionId: rootId,
-    status: rootStatus,
-    display: 'idle',
+    waiting: false,
     children: [],
   }
   bySlot.set(ROOT_SLOT_NAME, root)
 
   // 常驻槽位节点。
   for (const slot of layout.slots) {
-    const l = live.get(slot.id)
     bySlot.set(slot.id, {
       slot: slot.id,
       role: slot.role,
       depth: slot.depth,
-      sessionId: l?.sessionId,
-      status: l?.status ?? 'unknown',
-      display: 'idle',
+      sessionId: liveSession.get(slot.id),
+      waiting: false,
       children: [],
     })
   }
@@ -104,8 +92,7 @@ export function buildRosterTree(
       role: EXECUTOR_ROLE,
       depth: d.depth,
       sessionId: d.id,
-      status: statusOf(d.id),
-      display: 'idle',
+      waiting: false,
       children: [],
     }
     bySlot.set(slot, node)
@@ -114,7 +101,7 @@ export function buildRosterTree(
     parent.children.push(node)
   }
 
-  // 等待老板（§7.1）：pending 请示按 originSlot 关联；waitingUser 任务按 currentAssignee（sessionId）关联。
+  // 等待老板（文件派生）：pending 请示按 originSlot 关联；waitingUser 任务按 currentAssignee（sessionId）关联。
   const pendingSlots = new Set(projections.requests.rows.filter((r) => r.pending).map((r) => r.originSlot))
   const waitingUserSessions = new Set(
     projections.business.tasks
@@ -122,15 +109,11 @@ export function buildRosterTree(
       .map((t) => t.currentAssignee as string),
   )
 
-  const applyDisplay = (node: TreeSlot): void => {
-    node.display = node.status === 'running'
-      ? 'running'
-      : pendingSlots.has(node.slot) || (node.sessionId !== undefined && waitingUserSessions.has(node.sessionId))
-        ? 'waiting'
-        : 'idle'
-    for (const child of node.children) applyDisplay(child)
+  const applyWaiting = (node: TreeSlot): void => {
+    node.waiting = pendingSlots.has(node.slot) || (node.sessionId !== undefined && waitingUserSessions.has(node.sessionId))
+    for (const child of node.children) applyWaiting(child)
   }
-  applyDisplay(root)
+  applyWaiting(root)
 
   return root
 }
