@@ -1,4 +1,4 @@
-// org-client Client half：DSH 右侧边栏「总览」tab（阶段九 · 状态条界面）。
+// org-client Client half：DSH 右侧边栏「agent-org」tab（阶段九 · 状态条界面）。
 // 风格对齐原生：全部用 --dsw-alias-* / --dsw-* 主题 token + 原生 dockkit chip 样式，自适应 light/dark。
 window.__ModuleLoader__.load({
   id: '@local/org-client',
@@ -247,22 +247,22 @@ window.__ModuleLoader__.load({
           id: ORG_ID,
           kind: ORG_KIND,
           priority: 'extension',
-          title: () => '总览',
+          title: () => 'agent-org',
           guide: [{
             id: 'overview',
             order: 1,
-            title: () => '总览',
+            title: () => 'agent-org',
             description: () => '组织状态、待办、看板、收件箱、成本',
           }],
-        }), 'org-client: 总览 tab 类型');
+        }), 'org-client: agent-org tab 类型');
         ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
           { name: 'sidebar.right.pane.tab', key: ORG_ID },
           OverviewBody,
-        )), 'org-client: 总览 tab body');
+        )), 'org-client: agent-org tab body');
         ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
           { name: 'sidebar.right.pane.tab.title', key: ORG_ID },
           OverviewTitle,
-        )), 'org-client: 总览 tab title');
+        )), 'org-client: agent-org tab title');
       },
     };
   },
