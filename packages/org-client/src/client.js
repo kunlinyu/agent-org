@@ -12,6 +12,8 @@ window.__ModuleLoader__.load({
     const STATE_LABEL = { running: '运行中', paused: '全面暂停', silent: '静默' };
     // 原型约定：运行中 = 绿、全面暂停 = 黄、静默 = 灰。
     const STATE_DOT = { running: '#16a34a', paused: '#f59e0b', silent: '#9ca3af' };
+    // 文本用深一档的色（黄/灰直接做文字在白底可读性差）。
+    const STATE_TEXT = { running: '#15803d', paused: '#b45309', silent: '#6b7280' };
     const TABS = ['编队/状态', '看板', '收件箱', '成本'];
     // 各 tab 占位内容（阶段十~十三逐个实现）。
     const TAB_CONTENT = {
@@ -104,7 +106,7 @@ window.__ModuleLoader__.load({
         segMid = null;
         segRight = null;
       } else {
-        segLeft = h('span', { style: { fontWeight: 'bold' } },
+        segLeft = h('span', { style: { fontWeight: 'bold', color: STATE_TEXT[s.state] || '#6b7280' } },
           dot(STATE_DOT[s.state] || '#9ca3af'),
           STATE_LABEL[s.state] || s.state);
         segMid = h('span', {
@@ -132,7 +134,7 @@ window.__ModuleLoader__.load({
             });
           })()) : null,
         );
-        segRight = h('span', { style: { fontWeight: 'bold' } }, s.pending > 0
+        segRight = h('span', { style: { fontWeight: 'bold', color: s.pending > 0 ? '#b45309' : '#6b7280' } }, s.pending > 0
           ? `待处理 ${s.pending}` + (s.oldestWait ? ` · 最久等待 ${s.oldestWait}` : '')
           : '无待办');
       }
