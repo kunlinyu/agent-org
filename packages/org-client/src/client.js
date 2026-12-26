@@ -1,5 +1,5 @@
 // org-client Client half：DSH 右侧边栏「总览」tab（阶段九 · 状态条界面）。
-// 风格对齐原生：全部用 --dsw-alias-* 主题 token，自适应 light/dark。
+// 风格对齐原生：全部用 --dsw-alias-* / --dsw-* 主题 token + 原生 dockkit chip 样式，自适应 light/dark。
 window.__ModuleLoader__.load({
   id: '@local/org-client',
   factory(require) {
@@ -9,21 +9,13 @@ window.__ModuleLoader__.load({
     const ORG_ID = '@local/org-client';
     const ORG_KIND = 'org-overview';
 
-    // 主题 token（--dsw-alias-*）：原生配色，light/dark 自适应。
-    const T = {
-      label: 'var(--dsw-alias-label-primary)',
-      label2: 'var(--dsw-alias-label-secondary)',
-      border: 'var(--dsw-alias-border-l1)',
-      brand: 'var(--dsw-alias-brand-primary)',
-      overlay: 'var(--dsw-alias-bg-overlay)',
-      success: 'var(--dsw-alias-state-success-primary)',
-      warn: 'var(--dsw-alias-state-warn-primary)',
-      idle: 'var(--dsw-alias-state-idle-primary)',
-    };
-
     const STATE_LABEL = { running: '运行中', paused: '全面暂停', silent: '静默' };
-    // 运行中=绿(success)、全面暂停=黄(warn)、静默=灰(idle)。
-    const STATE_COLOR = { running: T.success, paused: T.warn, silent: T.idle };
+    // 状态点颜色：运行中=success、全面暂停=warn、静默/空闲=idle（这三色是官方 alias token）。
+    const STATE_COLOR = {
+      running: 'var(--dsw-alias-state-success-primary)',
+      paused: 'var(--dsw-alias-state-warn-primary)',
+      silent: 'var(--dsw-alias-state-idle-primary)',
+    };
     const TABS = ['编队/状态', '看板', '收件箱', '成本'];
     // 各 tab 占位内容（阶段十~十三逐个实现）。
     const TAB_CONTENT = {
@@ -37,6 +29,72 @@ window.__ModuleLoader__.load({
       ['lead', 'HRD'], ['rd', '研发总监'], ['pm', '项目经理'], ['prd', '产品经理'],
       ['compliance', '规范检察员'], ['hr', 'HR'], ['arch', '架构师'], ['verify', '校验者'], ['tester', '运行测试员'],
     ];
+
+    // 样式：对齐 DSH 原生（dockkit chip + 主题 token），前缀 org- 防碰撞。
+    const CSS = `
+.org-overview { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.org-overview * { box-sizing: border-box; }
+
+/* 状态条（常驻，底部 0.5px 发丝线，同原生 divider） */
+.org-statusbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  flex: none; padding: 10px 12px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l4);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: 1.4;
+}
+.org-statusbar__dot {
+  display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%;
+  margin-right: 6px; vertical-align: -1px;
+}
+.org-statusbar__strong { font-weight: 600; }
+.org-statusbar__muted { color: var(--dsw-alias-label-tertiary); }
+.org-statusbar__mid { position: relative; color: var(--dsw-alias-label-secondary); }
+
+/* 悬停角色明细 popover（对齐原生 menu/float 浮层） */
+.org-popover {
+  position: absolute; top: 100%; right: 0; margin-top: 4px; z-index: 10;
+  background: var(--dsw-alias-bg-overlay);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  padding: 6px 10px; white-space: nowrap;
+  box-shadow: var(--dsw-elevation-prominent);
+  font-size: 12px;
+}
+.org-popover__row { display: flex; justify-content: space-between; gap: 20px; }
+
+/* 子 tab 条：对齐原生蓝色下划线 tab（选中 = 品牌蓝文字 + 蓝色下划线，无底色填充） */
+.org-tabs {
+  display: flex; flex: none; gap: 4px; align-items: center;
+  padding: 8px 6px 0 10px;
+  overflow-x: auto; scrollbar-width: none;
+}
+.org-tabs::-webkit-scrollbar { display: none; }
+.org-tab {
+  display: flex; flex: 0 0 auto; align-items: center;
+  height: 28px; padding: 0 10px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: 1; white-space: nowrap;
+  cursor: pointer; user-select: none;
+  border-bottom: 2px solid transparent;
+}
+@media (hover: hover) {
+  .org-tab:hover { color: var(--dsw-alias-label-primary); }
+}
+.org-tab--active {
+  color: var(--dsw-alias-brand-primary-new-colorprimary-new-color);
+  border-bottom-color: var(--dsw-alias-brand-primary-new-colorprimary-new-color);
+}
+
+/* 内容区（当前为占位空态） */
+.org-content {
+  flex: 1 1 auto; min-height: 0; overflow: auto;
+  padding: 24px 16px; text-align: center;
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  color: var(--dsw-alias-label-tertiary);
+}
+`;
 
     // 检测当前会话是否为 org 项目（workspace 下有 org/layout.yml）。
     async function isOrgProject(remote, sessionId, signal) {
@@ -94,88 +152,73 @@ window.__ModuleLoader__.load({
       }, [sessionId]);
 
       if (snapshot === null) {
-        return h('div', { style: { padding: '40px 16px', textAlign: 'center', color: T.label2 } }, '加载中…');
+        return h('div', { className: 'org-overview' },
+          h('style', null, CSS),
+          h('div', { className: 'org-content' }, '加载中…'),
+        );
       }
       const s = snapshot;
 
-      const dot = (color) => h('span', {
-        style: {
-          display: 'inline-block', width: 8, height: 8, borderRadius: '50%',
-          background: color, marginRight: 6, verticalAlign: -1,
-        },
-      });
+      const dot = (color) => h('span', { className: 'org-statusbar__dot', style: { background: color } });
 
       // 状态条三段（按 project / ready 分支）。
       let segLeft, segMid, segRight;
       if (!s.project) {
-        segLeft = h('span', { style: { fontWeight: 600, color: T.label } },
-          dot(T.idle), '未检测到项目（无 org/layout.yml）');
+        segLeft = h('span', { className: 'org-statusbar__strong' },
+          dot(STATE_COLOR.silent), '未检测到项目（无 org/layout.yml）');
         segMid = null;
         segRight = null;
       } else if (!s.ready) {
-        segLeft = h('span', { style: { fontWeight: 600, color: T.label } },
-          dot(T.idle), '等待状态快照…');
+        segLeft = h('span', { className: 'org-statusbar__strong' },
+          dot(STATE_COLOR.silent), '等待状态快照…');
         segMid = null;
         segRight = null;
       } else {
-        const stateColor = STATE_COLOR[s.state] || T.idle;
-        segLeft = h('span', { style: { fontWeight: 600, color: stateColor } },
+        const stateColor = STATE_COLOR[s.state] || STATE_COLOR.silent;
+        segLeft = h('span', { className: 'org-statusbar__strong', style: { color: stateColor } },
           dot(stateColor), STATE_LABEL[s.state] || s.state);
         segMid = h('span', {
-          style: { position: 'relative', cursor: 'default', color: T.label2 },
+          className: 'org-statusbar__mid',
           onMouseEnter: () => setStatsHover(true),
           onMouseLeave: () => setStatsHover(false),
         },
           `运行中 ${s.running} · 空闲 ${s.idle}（共 ${s.resident} 常驻）`,
-          statsHover ? h('div', {
-            style: {
-              position: 'absolute', top: '100%', right: 0, marginTop: 4, background: T.overlay,
-              border: '1px solid ' + T.border, padding: '8px 12px', fontSize: 12, zIndex: 10,
-              whiteSpace: 'nowrap', boxShadow: '0 2px 8px rgba(0,0,0,.15)', borderRadius: 6,
-            },
-          }, (() => {
+          statsHover ? h('div', { className: 'org-popover' }, (() => {
             const bySlot = {};
             s.roles.forEach((r) => { bySlot[r.slot] = r.status; });
             return ROLES.map(([slot, role]) => {
               const st = bySlot[slot] ?? 'idle';
-              return h('div', { key: slot, style: { display: 'flex', justifyContent: 'space-between', gap: 20 } },
-                h('span', { style: { fontWeight: 600, color: T.label } }, slot),
-                h('span', { style: { color: T.label2 } }, role),
-                h('span', { style: { color: st === 'running' ? T.success : T.idle } }, st === 'running' ? '运行中' : '空闲'),
+              return h('div', { key: slot, className: 'org-popover__row' },
+                h('span', { className: 'org-statusbar__strong' }, slot),
+                h('span', { className: 'org-statusbar__muted' }, role),
+                h('span', { style: { color: st === 'running' ? STATE_COLOR.running : 'var(--dsw-alias-label-secondary)' } },
+                  st === 'running' ? '运行中' : '空闲'),
               );
             });
           })()) : null,
         );
-        segRight = h('span', { style: { fontWeight: 600, color: s.pending > 0 ? T.warn : T.label2 } },
+        segRight = h('span', {
+          className: 'org-statusbar__strong',
+          style: { color: s.pending > 0 ? STATE_COLOR.paused : 'var(--dsw-alias-label-tertiary)' },
+        },
           s.pending > 0
             ? `待处理 ${s.pending}` + (s.oldestWait ? ` · 最久等待 ${s.oldestWait}` : '')
             : '无待办');
       }
 
-      // 共享 tabs（可切换）+ content。
-      const tabs = h('div', { style: { display: 'flex', borderBottom: '1px solid ' + T.border, flexShrink: 0 } },
+      // 子 tab 条（原生 chip 风格）+ 内容。
+      const tabs = h('div', { className: 'org-tabs' },
         TABS.map((label, i) => h('span', {
           key: label,
+          className: i === activeTab ? 'org-tab org-tab--active' : 'org-tab',
           onClick: () => setActiveTab(i),
-          style: {
-            padding: '8px 12px', fontSize: 13, cursor: 'pointer',
-            color: i === activeTab ? T.label : T.label2,
-            borderBottom: i === activeTab ? '2px solid ' + T.brand : '2px solid transparent',
-            fontWeight: i === activeTab ? 600 : 400,
-          },
         }, label)),
       );
-      const content = h('div', {
-        style: { padding: '32px 16px', textAlign: 'center', fontSize: 13, color: T.label2, flex: 1 },
-      }, TAB_CONTENT[TABS[activeTab]]);
+      const content = h('div', { className: 'org-content' }, TAB_CONTENT[TABS[activeTab]]);
 
-      return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
-        h('div', {
-          style: {
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '10px 14px', borderBottom: '1px solid ' + T.border, flexShrink: 0,
-          },
-        }, segLeft, segMid, segRight),
+      return h('div', { className: 'org-overview' },
+        h('style', null, CSS),
+        h('div', { className: 'org-statusbar' }, segLeft, segMid, segRight),
         tabs,
         content,
       );
