@@ -1,4 +1,4 @@
-    // apply 时绑定 ctx.remote / ctx.uiWorkspace，供组件闭包读取（模块级 mutable 变量，factory 仅运行一次）。
+// apply 时绑定 ctx.connection / ctx.uiWorkspace，供组件闭包读取（模块级 mutable 变量，factory 仅运行一次）。
     let connectionRef = null;
     let uiWorkspaceRef = null;
 

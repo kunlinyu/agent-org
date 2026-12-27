@@ -113,7 +113,7 @@ function definitionStatus(adapters: Adapters): LocalToolDefinition {
 function definitionCostReport(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_cost_report',
-    description: 'Read-only cost report: estimated hours + token metering (per agent/model) + balance check. Only hr or root.',
+    description: 'Read-only cost report: pure token usage + tokenCost + budget/balance with agent/model/task groups. Only hr or root.',
     parameters: EMPTY_PARAMS,
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(_args, exec) {

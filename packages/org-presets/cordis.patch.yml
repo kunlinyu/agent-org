@@ -1,5 +1,5 @@
 # org-presets：通用 preset `org-agent`。
-# 组织内除 hrd 外所有角色共用此 preset；角色 persona / 规范由 Step 16 通过 agent.inject 注入（seed + local-first）。
+# 组织内除 hrd 外所有角色共用此 preset；角色 persona / 规范在 spawn 时读 rules 拼进初始 prompt（seed + local-first）。
 # 工具白名单呼应实现方案 §5.1：只读 + 执行（受门禁）+ list_agents + skill + todo + subagent/fork + send_message/interrupt。
 - insert:
     - id: preset-org-agent
