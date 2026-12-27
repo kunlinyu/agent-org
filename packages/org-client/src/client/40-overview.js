@@ -91,7 +91,7 @@
       } else if (!s.ready) {
         content = h('div', { className: 'org-content' }, '等待状态快照…');
       } else if (activeTab === 0) {
-        content = h(RosterTab, { statuses, tree: s.tree, drifted: s.drifted, hasProposal: s.hasProposal });
+        content = h(RosterTab, { statuses, tree: s.tree, nodes, drifted: s.drifted, hasProposal: s.hasProposal });
       } else {
         content = h('div', { className: 'org-content' }, TAB_CONTENT[TABS[activeTab]]);
       }

@@ -1,7 +1,7 @@
     // 编队/状态 tab：目录树组件（Step 40）。
     // 运行/等待老板/空闲三态 = useSessionStatus（活体 running）+ 文件 waiting 标记拼出。
     function RosterTab(props) {
-      const { statuses, tree, drifted, hasProposal } = props;
+      const { statuses, tree, nodes, drifted, hasProposal } = props;
       // 展开状态（默认展开到深度 1：只含 root）。
       const [expanded, setExpanded] = React.useState(() => new Set(['lead']));
       const toggleBranch = (slot) => {
@@ -40,7 +40,6 @@
         return rows;
       };
 
-      const nodes = flattenTree(tree);
       const banners = [];
       const allIdle = nodes.length > 0 && nodes.every((n) => statuses.get(n.sessionId)?.running !== true);
       if (allIdle) banners.push(h('div', { key: 'paused', className: 'org-tree__banner' }, '提示：全面暂停'));
