@@ -138,7 +138,7 @@ window.__ModuleLoader__.load({
 
     function OverviewBody(props) {
       const { sessionId, useSessionStatus } = props;
-      const statuses = useSessionStatus();
+      const statuses = useSessionStatus((value) => value);
       const [snapshot, setSnapshot] = React.useState(null);
       const [statsHover, setStatsHover] = React.useState(false);
       const [activeTab, setActiveTab] = React.useState(0);
