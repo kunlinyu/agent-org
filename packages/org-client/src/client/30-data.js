@@ -41,5 +41,6 @@
         hasProposal: snap.hasProposal === true,
         pending: snap.pending ?? 0,
         oldestWait: oldestMs === null ? null : Math.max(0, Math.floor(oldestMs / 86400000)) + ' 天',
+        board: snap.board && typeof snap.board === 'object' ? snap.board : null,
       };
     }
