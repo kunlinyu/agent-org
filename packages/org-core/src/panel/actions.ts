@@ -7,6 +7,7 @@ import { ROOT_SLOT } from '../roster/index.js'
 import { answerRequest, type RequestContext } from '../requests/service.js'
 import { RequestStore } from '../requests/store.js'
 import { InboxMergeStore, mergeInboxRequests } from '../requests/inbox-merge.js'
+import { wakeOriginSession } from '../requests/wake.js'
 import type { RequestStatus } from '../requests/types.js'
 import { applyWriteEffects, commitWorktree, makeStoreCache, sendNotification } from '../shared/index.js'
 
@@ -73,10 +74,14 @@ export async function answerFromPanel(
     const answerText = answerEvent?.answer ?? input.answer
     await applyWriteEffects(adapters, ctx.callerAgent, input.cwd, {
       commit: `org: 答复 ${input.requestId}`,
-      notify: {
-        target: { kind: 'session', id: rec.originSessionId },
-        message: `你的请示「${rec.summary}」（${rec.requestId}）已被答复：${answerText}`,
-      },
+    })
+    // 回答回流：仅首次成功回答走到这里（重复回答 / canceled 已在上面按 already 提前返回，不重复唤醒）。
+    await wakeOriginSession(adapters, {
+      sender: ctx.callerAgent,
+      originSessionId: rec.originSessionId,
+      requestId: rec.requestId,
+      summary: rec.summary,
+      answer: answerText,
     })
   }
   return { ok: true, status: 'answered' }
