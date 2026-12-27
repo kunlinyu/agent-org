@@ -27,42 +27,42 @@
     </defs>
 
     <!-- ==================== 边（先画，避免遮盒） ==================== -->
-    <!-- boss -> inbox-panel -->
+    <!-- boss -> inbox -->
     <line x1="815" y1="185" x2="615" y2="436" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
-    <!-- boss -> status-bar -->
+    <!-- boss -> statusbar -->
     <line x1="985" y1="185" x2="1185" y2="436" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
-    <!-- inbox-panel -> org-core -->
+    <!-- inbox -> org-core -->
     <line x1="615" y1="530" x2="700" y2="1001" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
-    <!-- answer-actions -> org-core -->
+    <!-- inbox-actions -> org-core -->
     <line x1="900" y1="530" x2="780" y2="1001" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
-    <!-- status-bar -> org-core -->
+    <!-- statusbar -> org-core -->
     <line x1="1185" y1="530" x2="880" y2="1001" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
-    <!-- inbox-panel -> DSH 底座 -->
+    <!-- inbox -> DSH 底座 -->
     <line x1="615" y1="545" x2="1100" y2="1001" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
-    <!-- answer-actions -> DSH 底座 -->
+    <!-- inbox-actions -> DSH 底座 -->
     <line x1="900" y1="545" x2="1180" y2="1001" stroke="#666" stroke-width="1.8" marker-end="url(#arrow)"/>
-    <!-- internal: inbox-panel -> answer-actions -->
+    <!-- internal: inbox -> inbox-actions -->
     <line x1="752" y1="485" x2="763" y2="485" stroke="#3a8a3a" stroke-width="1.8" marker-end="url(#arrow-g)"/>
 
     <!-- ==================== 边标签 ==================== -->
     <g font-size="14" fill="#444" text-anchor="middle" stroke="#fff" stroke-width="4" paint-order="stroke">
       <text x="855" y="312">查看待办/裁决</text>
       <text x="1148" y="312">查看监控</text>
-      <text x="575" y="765">读 orgRequests 投影</text>
-      <text x="955" y="765">写 org/answer · pause/resume</text>
-      <text x="1255" y="765">读 orgBusiness/orgCost 投影</text>
+      <text x="575" y="765">读 panel 投影（connection.rpc）</text>
+      <text x="955" y="765">写 answer/consult/mergeRequests</text>
+      <text x="1255" y="765">读 board / cost 投影</text>
       <text x="880" y="770">注册右侧边栏 tab（rightbar）</text>
       <text x="1070" y="815">复用 uiWorkspace.openSession</text>
     </g>
     <g font-size="13" fill="#3a8a3a" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">
-      <text x="757" y="428">点击待办→裁决</text>
+      <text x="757" y="428">点请求→选中详情</text>
     </g>
 
     <!-- ==================== 周边系统 ==================== -->
     <g>
       <rect x="750" y="95" width="300" height="90" rx="12" fill="#fff3cd" stroke="#d4a017" stroke-width="2"/>
       <text x="900" y="133" font-size="22" font-weight="600" fill="#8a6d00" text-anchor="middle">人类用户（boss）</text>
-      <text x="900" y="161" font-size="14" fill="#9a7d20" text-anchor="middle">收件箱裁决 · 监控 · 停机/恢复</text>
+      <text x="900" y="161" font-size="14" fill="#9a7d20" text-anchor="middle">收件箱动作 · 面板查看</text>
     </g>
     <g>
       <rect x="520" y="1005" width="420" height="120" rx="12" fill="#ececec" stroke="#888" stroke-width="2"/>
@@ -74,7 +74,7 @@
       <rect x="1060" y="1005" width="420" height="120" rx="12" fill="#ececec" stroke="#888" stroke-width="2"/>
       <text x="1270" y="1045" font-size="20" font-weight="600" fill="#333" text-anchor="middle">DSH 底座（L0 · UI slot）</text>
       <text x="1270" y="1075" font-size="14" fill="#555" text-anchor="middle">rightbar tab · uiWorkspace.openSession</text>
-      <text x="1270" y="1099" font-size="14" fill="#555" text-anchor="middle">会话视图 · Team 任务板</text>
+      <text x="1270" y="1099" font-size="14" fill="#555" text-anchor="middle">会话视图 · useSessionStatus</text>
     </g>
 
     <!-- ==================== org-client 虚线框 ==================== -->
@@ -84,20 +84,20 @@
     <!-- 内部：展示面板（青，读投影） -->
     <g>
       <rect x="480" y="440" width="270" height="90" rx="10" fill="#d6eef5" stroke="#2a9dbf" stroke-width="1.6"/>
-      <text x="615" y="478" font-size="20" font-weight="600" fill="#156079" text-anchor="middle">inbox-panel 收件箱</text>
-      <text x="615" y="504" font-size="13" fill="#2a7d99" text-anchor="middle">panel · rows · filter</text>
+      <text x="615" y="478" font-size="20" font-weight="600" fill="#156079" text-anchor="middle">4 子 tab · 收件箱</text>
+      <text x="615" y="504" font-size="13" fill="#2a7d99" text-anchor="middle">agent-org：编队/状态 · 看板 · 收件箱 · 成本</text>
     </g>
     <g>
       <rect x="1050" y="440" width="270" height="90" rx="10" fill="#d6eef5" stroke="#2a9dbf" stroke-width="1.6"/>
-      <text x="1185" y="478" font-size="20" font-weight="600" fill="#156079" text-anchor="middle">status-bar 监控条</text>
-      <text x="1185" y="504" font-size="13" fill="#2a7d99" text-anchor="middle">status · cost-card · drawer</text>
+      <text x="1185" y="478" font-size="20" font-weight="600" fill="#156079" text-anchor="middle">状态条</text>
+      <text x="1185" y="504" font-size="13" fill="#2a7d99" text-anchor="middle">running / pending / silenced</text>
     </g>
 
     <!-- 内部：交互动作（绿，写事件） -->
     <g>
       <rect x="765" y="440" width="270" height="90" rx="10" fill="#dcf2dc" stroke="#3a8a3a" stroke-width="1.6"/>
-      <text x="900" y="478" font-size="20" font-weight="600" fill="#1e5c1e" text-anchor="middle">answer-actions 裁决交互</text>
-      <text x="900" y="504" font-size="13" fill="#3a7a3a" text-anchor="middle">quick-answer · open-thread · refeed</text>
+      <text x="900" y="478" font-size="20" font-weight="600" fill="#1e5c1e" text-anchor="middle">收件箱动作</text>
+      <text x="900" y="504" font-size="13" fill="#3a7a3a" text-anchor="middle">answer · consult · mergeRequests</text>
     </g>
 
     <!-- 内部说明 -->
