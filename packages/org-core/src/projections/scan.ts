@@ -3,8 +3,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseFrontmatter } from '../shared/index.js'
 import { REQUESTS_DIR } from '../requests/index.js'
+import { REQUIREMENTS_DIR } from '../requirements/index.js'
 import { REPORTS_DIR, TASKS_DIR } from '../tasks/index.js'
 import type { RequestRecord } from '../requests/types.js'
+import type { RequirementRecord } from '../requirements/types.js'
 import type { SpecRecord, TaskRecord } from '../tasks/types.js'
 
 /** 扫描结果：成功解析的记录 + 无法解析的文件相对路径。 */
@@ -41,6 +43,11 @@ export function scanRequestRecords(cwd: string): ScanResult<RequestRecord> {
 /** 扫描 tasks/*.md。 */
 export function scanTaskRecords(cwd: string): ScanResult<TaskRecord> {
   return scanDir<TaskRecord>(cwd, TASKS_DIR, `${TASKS_DIR}/`)
+}
+
+/** 扫描 docs/requirements/*.md（Step 41）。 */
+export function scanRequirementRecords(cwd: string): ScanResult<RequirementRecord> {
+  return scanDir<RequirementRecord>(cwd, REQUIREMENTS_DIR, `${REQUIREMENTS_DIR}/`)
 }
 
 /** 读 tasks/<taskId>/spec.md；缺失返回空，解析失败返回 skipped 路径。 */

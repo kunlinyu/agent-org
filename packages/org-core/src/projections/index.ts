@@ -18,7 +18,14 @@ export function computeProjections(cwd: string, now: Date | string = new Date())
 export { computeRequests, buildRequests, buildInboxRow, isWaiting } from './requests.js'
 export { computeBusiness, buildTaskProjection } from './business.js'
 export { computeCost, buildCost } from './cost.js'
-export { scanRequestRecords, scanTaskRecords, scanSpec, scanReportCount, type ScanResult } from './scan.js'
+export {
+  scanRequestRecords,
+  scanTaskRecords,
+  scanRequirementRecords,
+  scanSpec,
+  scanReportCount,
+  type ScanResult,
+} from './scan.js'
 export type {
   InboxRow,
   InboxProjection,
