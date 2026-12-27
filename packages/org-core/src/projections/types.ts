@@ -1,7 +1,8 @@
-// projections/types：投影领域的类型（orgRequests 收件箱 / orgBusiness 业务态 / orgCost 成本）。
-// 三个投影全部从项目 git 单据文件派生，不建第二份存储，可重复计算、幂等。
+// projections/types：投影领域的类型（orgRequests 收件箱 / orgBusiness 业务态 / orgCost 成本 / 看板）。
+// 全部从项目 git 单据文件派生，不建第二份存储，可重复计算、幂等。
 // 每个投影都携带 skipped：无法解析（frontmatter 非法）的单据文件相对路径，供上层告警，不静默丢失。
 import type { RequestStatus } from '../requests/types.js'
+import type { RequirementStatus } from '../requirements/types.js'
 import type { SpecStatus, TaskStatus, TaskType } from '../tasks/types.js'
 
 /** 收件箱行（§6.2：pending/waiting/unread/waitMs 从 org/requests/<id>.md 派生）。 */
@@ -89,9 +90,77 @@ export interface CostProjection {
   skipped: string[]
 }
 
-/** 三个投影汇总。 */
+/** 看板里的 milestone（由全部任务卡的 milestone 字段聚合；done 只贡献数字，不带明细）。 */
+export type MilestoneStatus = 'done' | 'doing' | 'todo'
+
+export interface MilestoneProjection {
+  name: string
+  status: MilestoneStatus
+  total: number
+  done: number
+  /** 0–100 整数：done / total。 */
+  percent: number
+}
+
+/** 看板里的活跃需求（不带 events 等历史，减少传输）。 */
+export interface BoardRequirement {
+  reqId: string
+  title: string
+  description: string
+  priority: string
+  acceptanceCriteria?: string
+  status: RequirementStatus
+  creator: string
+  createdAt: string
+  updatedAt: string
+}
+
+/** 看板里的活跃任务：TaskProjection + 展开详情所需的字段。 */
+export interface BoardTask extends TaskProjection {
+  reqId?: string
+  acceptanceCriteria: string
+  summary: string
+  subdirs: string[]
+  dependencies: string[]
+  /** spec 的简短设计说明 / 审批注记（有 spec 时）。 */
+  specSummary?: string
+  specReviewNote?: string
+}
+
+/** 看板里的汇报（最近 N 条；path 为相对项目根的仓库路径）。 */
+export interface BoardReport {
+  reportId: string
+  taskId: string
+  reporter: string
+  target: string
+  conclusion: string
+  status?: string
+  blocking?: string
+  createdAt: string
+  path: string
+}
+
+/**
+ * 看板投影：只含活跃需求/任务明细 + milestone 聚合 + 最近汇报。
+ * done 单据的明细不进入看板；只保留聚合到 milestone 进度和 doneCount 的数量。
+ */
+export interface BoardProjection {
+  requirements: BoardRequirement[]
+  tasks: BoardTask[]
+  milestones: MilestoneProjection[]
+  reports: BoardReport[]
+  doneCount: {
+    requirements: number
+    tasks: number
+  }
+  /** 需求 / 任务 / spec / 汇报扫描中的坏文件路径并集。 */
+  skipped: string[]
+}
+
+/** 四个投影汇总。 */
 export interface Projections {
   requests: InboxProjection
   business: BusinessProjection
   cost: CostProjection
+  board: BoardProjection
 }

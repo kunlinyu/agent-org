@@ -33,7 +33,7 @@
 <body>
 
 <h1>阶段十一 · Tab 2 看板 原型</h1>
-<p class="note">黑白静态，无交互。chip 实心 = 进行中。三层结构：整体节奏 → 当前工作 → 最近动态；done 的历史折叠。</p>
+<p class="note">黑白静态，无交互。chip 实心 = 进行中。三层结构：整体节奏 → 当前工作 → 最近动态；done 明细不进看板，只显示已完成数量。</p>
 
 <h2>1. 完整界面</h2>
 
@@ -45,19 +45,19 @@
   <div class="ms-row"><span class="ms-name">M4 发布</span><span class="ms-todo">未开始</span></div>
 </div>
 
-<h3>② 当前工作（只显示活跃，done 折叠）</h3>
+<h3>② 当前工作（只显示活跃；done 仅计数）</h3>
 
 <div class="sub">需求（活跃）</div>
 <div class="row"><span class="id">req-002</span><span class="title">客户端面板驾驶舱</span><span class="chip">P1</span><span class="chip">approved</span></div>
 <div class="row"><span class="id">req-003</span><span class="title">团队规范跨项目复用</span><span class="chip">P2</span><span class="chip solid">proposed</span></div>
-<div class="fold">▸ 已完成 1 项（req-001）</div>
+<div class="fold">已完成 1 项（明细不入看板）</div>
 
 <div class="sub">任务（活跃）</div>
 <div class="row"><span class="id">task-smoke2</span><span class="title">端到端联调</span><span class="chip solid">verifying</span></div>
 <div class="meta">dev · exec-a · M3 · 240min · 报告 3 · spec ✓</div>
 <div class="row"><span class="id">task-panel-1</span><span class="title">客户端面板骨架</span><span class="chip solid">doing</span></div>
 <div class="meta">dev · exec-b · M3 · 120min · 报告 0 · spec submitted</div>
-<div class="fold">▸ 已完成 2 项（task-arch-1、dv-1）</div>
+<div class="fold">已完成 2 项（明细不入看板）</div>
 
 <h3>③ 最近动态（最近汇报）</h3>
 <div class="row"><span class="id">pm 汇报</span><span class="title">M2 已完成，进入界面阶段</span><span class="meta" style="padding:0">12-20</span></div>

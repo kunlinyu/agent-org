@@ -126,7 +126,7 @@ async function notifyRoot(_adapters: Adapters, _root: AgentRef, message: string)
 const SNAPSHOT_MIN_INTERVAL_MS = 2000
 
 /** 写状态条快照到 org/.status.json（供 client 面板读取；gitignored，best-effort）。
- * 只含文件派生的状态（静默/待办/漂移/草案 + 编队树结构与 waiting 标记）；活体 running/idle 由 client useSessionStatus 读。 */
+ * 只含文件派生的状态（静默/待办/漂移/草案 + 编队树结构与 waiting 标记 + 看板投影 board）；活体 running/idle 由 client useSessionStatus 读。 */
 async function writeStatusSnapshot(adapters: Adapters, root: AgentRef, cwd: string, silenced: boolean): Promise<void> {
   try {
     const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
@@ -148,6 +148,7 @@ async function writeStatusSnapshot(adapters: Adapters, root: AgentRef, cwd: stri
       hasProposal,
       pending: inbox.pending,
       ...(inbox.oldestWaitMs !== undefined ? { oldestWaitMs: inbox.oldestWaitMs } : {}),
+      board: projections.board,
     }
     mkdirSync(join(cwd, 'org'), { recursive: true })
     writeFileSync(join(cwd, 'org', '.status.json'), JSON.stringify(snapshot))

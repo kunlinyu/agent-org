@@ -173,6 +173,14 @@ test('session/event 触发快照刷新（节流 + 写文件派生快照：silenc
   assert.strictEqual(snap.silenced, false)
   assert.strictEqual(snap.tree.slot, 'lead')
   assert.strictEqual(snap.tree.role, 'HRD')
+  assert.deepStrictEqual(snap.board, {
+    requirements: [],
+    tasks: [],
+    milestones: [],
+    reports: [],
+    doneCount: { requirements: 0, tasks: 0 },
+    skipped: [],
+  })
   clock.dispose()
   rmSync(tmp, { recursive: true, force: true })
 })
