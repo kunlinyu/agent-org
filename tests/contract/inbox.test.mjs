@@ -7,9 +7,11 @@ import { join } from 'node:path'
 import { RequestStore } from '../../packages/org-core/dist/requests/store.js'
 import {
   buildInboxDetail,
+  buildRequests,
   computeInboxDetail,
   computeRequests,
   INBOX_RECENT_CLOSED_LIMIT,
+  normalizeEvents,
 } from '../../packages/org-core/dist/projections/index.js'
 
 const CREATED = '2026-12-27T00:00:00.000Z'
@@ -72,7 +74,18 @@ test('Step 45：recentClosed 只留最近 10 条已终结（倒序），不影�
     assert.strictEqual(inbox.recentClosed.length, 10)
     assert.deepStrictEqual(
       inbox.recentClosed.map((r) => r.requestId),
-      ['req-closed-11', 'req-closed-10', 'req-closed-09', 'req-closed-08', 'req-closed-07', 'req-closed-06', 'req-closed-05', 'req-closed-04', 'req-closed-03', 'req-closed-02'],
+      [
+        'req-closed-11',
+        'req-closed-10',
+        'req-closed-09',
+        'req-closed-08',
+        'req-closed-07',
+        'req-closed-06',
+        'req-closed-05',
+        'req-closed-04',
+        'req-closed-03',
+        'req-closed-02',
+      ],
     )
     assert.ok(inbox.recentClosed.every((r) => !r.pending))
     assert.strictEqual(inbox.rows.length, 13, 'rows / total 仍含全部单据（事实源不丢）')
@@ -114,7 +127,10 @@ test('Step 46：buildInboxDetail 给出 请求正文 + 时间线 + 同槽位线�
     assert.strictEqual(detail.request.requestId, 'req-rd-new')
     assert.strictEqual(detail.request.originSessionId, 'session-rd')
     assert.strictEqual(detail.request.events[0].type, 'request')
-    assert.deepStrictEqual(detail.thread.map((r) => r.requestId), ['req-rd-old', 'req-rd-new'])
+    assert.deepStrictEqual(
+      detail.thread.map((r) => r.requestId),
+      ['req-rd-old', 'req-rd-new'],
+    )
     assert.strictEqual(detail.answer, undefined)
 
     const answered = buildInboxDetail(inbox, 'req-rd-old')
@@ -124,8 +140,78 @@ test('Step 46：buildInboxDetail 给出 请求正文 + 时间线 + 同槽位线�
     const canceled = buildInboxDetail(inbox, 'req-pm-canceled')
     assert.strictEqual(canceled.cancelReason, '已过期')
 
-    assert.strictEqual(computeInboxDetail(dir, 'req-rd-new', '2026-12-27T12:00:00.000Z').request.requestId, 'req-rd-new')
+    assert.strictEqual(
+      computeInboxDetail(dir, 'req-rd-new', '2026-12-27T12:00:00.000Z').request.requestId,
+      'req-rd-new',
+    )
     assert.strictEqual(computeInboxDetail(dir, 'req-missing', '2026-12-27T12:00:00.000Z'), undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('Step 46：幂等——同一 requestId 重复派生结果一致；events 稳定去重升序；渲染稳定；与请示单一致', () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const NOW = '2026-12-27T12:00:00.000Z'
+    const reqEvt = {
+      type: 'request',
+      at: '2026-12-27T02:00:00.000Z',
+      originSessionId: 'session-rd-idem',
+      originSlot: 'rd',
+    }
+    const ansEvt = { type: 'answer', at: '2026-12-27T02:05:00.000Z', answer: '同意', by: 'hrd' }
+    // 故意写入乱序 + 重复事件，验证派生时归一化。
+    writeRequest(store, 'req-idem', {
+      summary: '正文结论：是否按方案 B 推进',
+      options: ['方案 A', '方案 B'],
+      recommendation: '方案 B',
+      originSessionId: 'session-rd-idem',
+      events: [ansEvt, reqEvt, { ...ansEvt }, reqEvt],
+    })
+    writeRequest(store, 'req-idem-tie', { events: [] })
+
+    const first = computeRequests(dir, NOW)
+    const second = computeRequests(dir, NOW)
+    assert.strictEqual(JSON.stringify(first), JSON.stringify(second), '同一 now 重复派生结果逐字段一致')
+    assert.deepStrictEqual(
+      first.rows.map((r) => r.requestId),
+      ['req-idem', 'req-idem-tie'],
+      '同 createdAt 按 requestId 稳定排序，不依赖目录遍历顺序',
+    )
+
+    const row = first.rows.find((r) => r.requestId === 'req-idem')
+    assert.deepStrictEqual(row.events, [reqEvt, ansEvt], '重复事件只保留首次出现，且按 at 升序')
+    assert.strictEqual(row.originSessionId, 'session-rd-idem')
+    assert.strictEqual(row.summary, '正文结论：是否按方案 B 推进')
+    assert.deepStrictEqual(row.options, ['方案 A', '方案 B'])
+    assert.strictEqual(row.recommendation, '方案 B')
+
+    const d1 = computeInboxDetail(dir, 'req-idem', NOW)
+    const d2 = computeInboxDetail(dir, 'req-idem', NOW)
+    assert.strictEqual(JSON.stringify(d1), JSON.stringify(d2), '渲染稳定：同输入多次输出字节级一致')
+    assert.deepStrictEqual(
+      d1.thread.map((r) => r.requestId),
+      ['req-idem', 'req-idem-tie'],
+    )
+    assert.strictEqual(d1.answer, '同意')
+
+    // 纯函数：倒序输入得到同一 rows 顺序；normalizeEvents 不改写入参。
+    const reversed = buildRequests([...first.rows].reverse(), [])
+    assert.deepStrictEqual(
+      reversed.rows.map((r) => r.requestId),
+      first.rows.map((r) => r.requestId),
+    )
+    const input = [ansEvt, reqEvt, ansEvt]
+    const normalized = normalizeEvents(input)
+    assert.deepStrictEqual(normalized, [reqEvt, ansEvt])
+    assert.strictEqual(input.length, 3, 'normalizeEvents 不改写入参')
+    // 边界：无 events 的请示重复派生仍是同一空时间线；不存在的 requestId 恒为 undefined。
+    assert.deepStrictEqual(computeInboxDetail(dir, 'req-idem-tie', NOW).request.events, [])
+    assert.strictEqual(computeInboxDetail(dir, 'req-idem-tie', NOW).request.events.length, 0)
+    assert.strictEqual(computeInboxDetail(dir, 'req-missing', NOW), undefined)
+    assert.strictEqual(computeInboxDetail(dir, 'req-missing', NOW), undefined)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

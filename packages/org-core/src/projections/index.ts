@@ -21,6 +21,7 @@ export {
   buildRequests,
   buildInboxRow,
   isWaiting,
+  normalizeEvents,
   INBOX_RECENT_CLOSED_LIMIT,
   buildInboxDetail,
   computeInboxDetail,
