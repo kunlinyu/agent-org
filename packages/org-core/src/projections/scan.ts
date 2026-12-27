@@ -1,5 +1,6 @@
 // projections/scan：统一的单据扫描层（IO）。只读文件出原始记录，解析失败计入 skipped，不静默丢失。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import type { Dirent } from 'node:fs'
 import { join } from 'node:path'
 import { parseFrontmatter } from '../shared/index.js'
 import { REQUESTS_DIR } from '../requests/index.js'
@@ -7,7 +8,7 @@ import { REQUIREMENTS_DIR } from '../requirements/index.js'
 import { REPORTS_DIR, TASKS_DIR } from '../tasks/index.js'
 import type { RequestRecord } from '../requests/types.js'
 import type { RequirementRecord } from '../requirements/types.js'
-import type { SpecRecord, TaskRecord } from '../tasks/types.js'
+import type { ReportRecord, SpecRecord, TaskRecord } from '../tasks/types.js'
 
 /** 扫描结果：成功解析的记录 + 无法解析的文件相对路径。 */
 export interface ScanResult<T> {
@@ -70,4 +71,40 @@ export function scanReportCount(cwd: string, taskId: string): number {
   } catch {
     return 0
   }
+}
+
+/** 扫描到的汇报记录（多一个相对项目根的路径，供看板定位仓库文件）。 */
+export type ScannedReport = ReportRecord & { path: string }
+
+/** 扫描 reports/<taskId>/*.md（Step 42）；坏文件进 skipped，目录缺失=空。 */
+export function scanReportRecords(cwd: string): ScanResult<ScannedReport> {
+  const records: ScannedReport[] = []
+  const skipped: string[] = []
+  let entries: Dirent[]
+  try {
+    entries = readdirSync(join(cwd, REPORTS_DIR), { withFileTypes: true })
+  } catch {
+    return { records, skipped }
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue
+    const dir = join(cwd, REPORTS_DIR, entry.name)
+    let names: string[]
+    try {
+      names = readdirSync(dir)
+    } catch {
+      continue
+    }
+    for (const name of names) {
+      if (!name.endsWith('.md')) continue
+      const rel = `${REPORTS_DIR}/${entry.name}/${name}`
+      try {
+        const record = parseFrontmatter<ReportRecord>(readFileSync(join(dir, name), 'utf8'))
+        records.push({ ...record, path: rel })
+      } catch {
+        skipped.push(rel)
+      }
+    }
+  }
+  return { records, skipped }
 }

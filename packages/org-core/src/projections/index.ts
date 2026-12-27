@@ -22,9 +22,11 @@ export {
   scanRequestRecords,
   scanTaskRecords,
   scanRequirementRecords,
+  scanReportRecords,
   scanSpec,
   scanReportCount,
   type ScanResult,
+  type ScannedReport,
 } from './scan.js'
 export type {
   InboxRow,
