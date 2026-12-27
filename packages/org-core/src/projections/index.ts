@@ -16,7 +16,13 @@ export function computeProjections(cwd: string, now: Date | string = new Date())
   }
 }
 
-export { computeRequests, buildRequests, buildInboxRow, isWaiting } from './requests.js'
+export {
+  computeRequests,
+  buildRequests,
+  buildInboxRow,
+  isWaiting,
+  INBOX_RECENT_CLOSED_LIMIT,
+} from './requests.js'
 export { computeBusiness, buildTaskProjection } from './business.js'
 export { computeCost, buildCost } from './cost.js'
 export {

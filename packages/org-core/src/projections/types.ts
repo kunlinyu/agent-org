@@ -1,7 +1,7 @@
 // projections/types：投影领域的类型（orgRequests 收件箱 / orgBusiness 业务态 / orgCost 成本 / 看板）。
 // 全部从项目 git 单据文件派生，不建第二份存储，可重复计算、幂等。
 // 每个投影都携带 skipped：无法解析（frontmatter 非法）的单据文件相对路径，供上层告警，不静默丢失。
-import type { RequestStatus } from '../requests/types.js'
+import type { RequestEvent, RequestStatus } from '../requests/types.js'
 import type { RequirementStatus } from '../requirements/types.js'
 import type { SpecStatus, TaskStatus, TaskType } from '../tasks/types.js'
 
@@ -9,6 +9,8 @@ import type { SpecStatus, TaskStatus, TaskType } from '../tasks/types.js'
 export interface InboxRow {
   requestId: string
   originSlot: string
+  /** 发起者会话 id（打开来源会话 / 深谈 fork 用）。 */
+  originSessionId: string
   summary: string
   status: RequestStatus
   taskId?: string
@@ -28,6 +30,8 @@ export interface InboxRow {
   unread: boolean
   /** 距 createdAt 的等待毫秒数（now − createdAt，负值钳为 0）。 */
   waitMs: number
+  /** 请示单内嵌的事件时间线（request / answer / cancel）。 */
+  events: RequestEvent[]
 }
 
 /** 收件箱投影（orgRequests）。 */
@@ -43,6 +47,8 @@ export interface InboxProjection {
   unread: number
   /** pending 中最久等待毫秒数。 */
   oldestWaitMs?: number
+  /** 最近 10 条已终结（answered/canceled）单据，按 createdAt 倒序；避免历史无限增长。 */
+  recentClosed: InboxRow[]
   /** 无法解析的请示单文件相对路径。 */
   skipped: string[]
 }

@@ -4,6 +4,9 @@ import { scanRequestRecords } from './scan.js'
 import type { RequestRecord } from '../requests/types.js'
 import type { InboxProjection, InboxRow } from './types.js'
 
+/** 收件箱保留的最近已终结记录数。 */
+export const INBOX_RECENT_CLOSED_LIMIT = 10
+
 /**
  * waiting 谓词（导出，供 Step 11 加 cost 字段时扩展 + 单测）。
  * pending 且（blocking ‖ 不可逆 ‖ 花钱）；「花钱」当前无字段支撑，默认 false。
@@ -21,6 +24,7 @@ export function buildInboxRow(record: RequestRecord, nowMs: number): InboxRow {
   return {
     requestId: record.requestId,
     originSlot: record.originSlot,
+    originSessionId: record.originSessionId,
     summary: record.summary,
     status: record.status,
     ...(record.taskId !== undefined ? { taskId: record.taskId } : {}),
@@ -35,6 +39,7 @@ export function buildInboxRow(record: RequestRecord, nowMs: number): InboxRow {
     waiting: pending && isWaiting(record),
     unread: pending && record.read === false,
     waitMs,
+    events: record.events ?? [],
   }
 }
 
@@ -48,12 +53,17 @@ export function buildRequests(rows: InboxRow[], skipped: string[] = []): InboxPr
     (max, r) => (max === undefined || r.waitMs > max ? r.waitMs : max),
     undefined,
   )
+  const recentClosed = sorted
+    .filter((r) => !r.pending)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.requestId.localeCompare(a.requestId))
+    .slice(0, INBOX_RECENT_CLOSED_LIMIT)
   return {
     rows: sorted,
     total: sorted.length,
     pending: pendingRows.length,
     waiting,
     unread,
+    recentClosed,
     skipped,
     ...(oldestWaitMs !== undefined ? { oldestWaitMs } : {}),
   }
