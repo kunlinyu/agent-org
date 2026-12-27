@@ -22,6 +22,12 @@ export function bindTokenMeter(ctx: unknown): TokenMeterAdapter | undefined {
     contextPressure?: (session: unknown) => { pressureTokens?: number; contextWindow?: number }
   } | undefined
   const sp = (ctx as { sessionProjections?: unknown }).sessionProjections as {
+    /** 当前读法（DSH 0.3.0-rc.4）：values.tokenUsage 是 wire view（四桶 totals 本体的直接字段）。 */
+    getProjections?: (
+      session: unknown,
+      keys?: readonly string[],
+    ) => { values?: Record<string, unknown> } | undefined
+    /** 旧读法（deprecated）：返回含 totals 的 state；保留兜底兼容。 */
     stateOf?: (session: unknown, key: string) => unknown
   } | undefined
   if (tm === undefined) return undefined
@@ -30,15 +36,23 @@ export function bindTokenMeter(ctx: unknown): TokenMeterAdapter | undefined {
       try {
         // tokenUsage 投影 totals 的真实字段是 uncachedInputTokens（见 dsh-token-meter TokenUsageProjection），
         // 此处映射到 inputTokens 并兜底 0，避免字段名不匹配产生 undefined → NaN。
-        const state = sp?.stateOf?.(session, 'tokenUsage') as {
-          totals?: {
-            uncachedInputTokens?: number
-            outputTokens?: number
-            cacheReadTokens?: number
-            cacheWriteTokens?: number
-          }
-        } | undefined
-        const t = state?.totals
+        type Totals = {
+          uncachedInputTokens?: number
+          outputTokens?: number
+          cacheReadTokens?: number
+          cacheWriteTokens?: number
+        }
+        // 优先用 sessionProjections.getProjections(session, ['tokenUsage'])（`values.tokenUsage` 即四桶）；
+        // 兼容旧 stateOf(session, 'tokenUsage')（返回 { totals, last }）。
+        let raw: unknown
+        const snapshot = sp?.getProjections?.(session, ['tokenUsage'])
+        raw = snapshot?.values?.tokenUsage
+        if (raw === undefined) {
+          raw = sp?.stateOf?.(session, 'tokenUsage')
+        }
+        if (raw === undefined) return undefined
+        const container = raw as { totals?: Totals } & Totals
+        const t = container.totals ?? container
         if (t === undefined) return undefined
         return {
           inputTokens: t.uncachedInputTokens ?? 0,
