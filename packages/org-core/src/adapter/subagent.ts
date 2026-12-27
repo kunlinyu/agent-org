@@ -1,6 +1,16 @@
 // adapter/subagent：收口所有子代理（subagent / fork / 树）相关的 DSH 调用。
 // 契约依赖：DSH Service `subagents`（ctx.subagents）——见 tests/contract/fixtures/dsh-contract.json。
 import type { AgentRef, SessionId } from './types.js'
+import { normalizeDescendants } from './descendantAlias.js'
+
+interface RawSubagentRow {
+  readonly id: string
+  readonly path?: string
+  readonly parentId?: string
+  readonly depth?: number
+  readonly label?: string
+  readonly kind?: string
+}
 
 export interface SubagentSpawnSpec {
   readonly prompt: unknown[]
@@ -56,8 +66,21 @@ export function bindSubagent(ctx: unknown): SubagentAdapter {
   return {
     startActivation: (spec) => s.startActivation(spec),
     sendMessage: (sender, targetId, content, options) => s.sendMessage(sender, targetId, content, options),
-    listDescendants: (rootSessionId, signal) => s.listDescendants(rootSessionId, signal),
-    resolveName: (caller, name, signal) => s.resolveName(caller, name, signal),
+    listDescendants: async (rootSessionId, signal) =>
+      normalizeDescendants((await s.listDescendants(rootSessionId, signal)) as RawSubagentRow[]),
+    resolveName: async (caller, name, signal) => {
+      try {
+        const root = s.rootOf(caller) as AgentRef
+        const rows = normalizeDescendants((await s.listDescendants(root.id, signal)) as RawSubagentRow[])
+        const hit = rows.find(
+          (d) => d.id === name || d.path === name || (d.path !== undefined && d.path.split('/').pop() === name),
+        )
+        if (hit) return hit.id
+      } catch {
+        // 归一化查不到时退回 DSH 原生解析。
+      }
+      return s.resolveName(caller, name, signal)
+    },
     rootOf: (caller) => s.rootOf(caller),
     namesOf: (agent) => s.namesOf(agent) as { self: string; parent?: string },
     interrupt: (targetSessionId, authority) => s.interrupt(targetSessionId, authority),

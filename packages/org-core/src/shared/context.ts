@@ -62,12 +62,26 @@ export async function bindCallerIdentity(
   if (callerIsRoot) {
     callerSlot = ROOT_SLOT
   } else {
+    let resolvedSlot: string | undefined
     try {
-      // namesOf(self) 对 depth 2 返回树路径（rd/arch），取最后一段统一为槽位 id。
-      callerSlot = adapters.subagent.namesOf(agent).self.split('/').pop() ?? callerId
+      // 用 listDescendants 的归一化 path（上下文重启后的新名字已还原到原槽位），
+      // 不再依赖 DSH namesOf：重启替换的子代理 DSH 名字是新的（如 rd-r...）。
+      const root = adapters.subagent.rootOf(agent)
+      const rows = (await adapters.subagent.listDescendants(root.id)) as { id?: string; path?: string }[]
+      const self = rows.find((d) => d.id === callerId)
+      if (self?.path) resolvedSlot = self.path.split('/').pop()
     } catch {
-      callerSlot = callerId
+      resolvedSlot = undefined
     }
+    if (!resolvedSlot) {
+      try {
+        // 兼容无 listDescendants 的旧 mock：namesOf(self) 取最后一段。
+        resolvedSlot = adapters.subagent.namesOf(agent).self.split('/').pop()
+      } catch {
+        resolvedSlot = undefined
+      }
+    }
+    callerSlot = resolvedSlot ?? callerId
   }
   const rawCwd = await adapters.workingDirectory.ensure(agent, exec.signal)
   // 槽位目录解析回项目根：执行者的 org_* 单据读写必须落在项目仓库，而非槽位 clone。

@@ -9,6 +9,7 @@ import type { DescendantEntry } from '../roster/index.js'
 import { bindCallerContext, commitWorktree, renderJson, type LocalToolDefinition } from '../shared/index.js'
 import { computeExecutionState, decideSilence, decideStall, getSyncedLayout } from './state.js'
 import { contextRatio, decideContextRestart } from '../model/context.js'
+import { restartDecisionMaker } from '../roster/contextRestart.js'
 
 /** 可注入依赖（测试用短间隔 / 假 now / 假 mtime）。 */
 export interface ClockDeps {
@@ -44,6 +45,8 @@ export interface ClockCheckResult {
   stallMessage?: string
   contextOverflow?: boolean
   contextMessage?: string
+  /** 上下文溢出后是否已完成一次自动 dispose + 新实例替换（Step 50 后续）。 */
+  contextRestarted?: boolean
 }
 
 /** 每棵树一份运行态（root.id 为键）。 */
@@ -177,8 +180,8 @@ export async function runClockCheck(
     result.state = 'silenced'
   }
 
-  // 上下文占用检测（§10.2）：常驻决策者（跳过执行者）上下文占用 ≥ 50% → 落库 + 通知。
-  // 自动 dispose/spawn 重启留 Step 33（跨重启恢复）；本步做「检测 + 落库 + 通知」。
+  // 上下文占用检测（§10.2）：常驻决策者（跳过执行者）上下文占用 ≥ 50%
+  // → 落库 + 自动 dispose 旧实例 + 用新名字/同 label 起新实例（不 fork，读回私有待办）。
   if (adapters.tokenMeter !== undefined) {
     for (const d of descendants) {
       const slotId = (d.path ?? '').split('/').pop() ?? ''
@@ -190,7 +193,16 @@ export async function runClockCheck(
       if (decideContextRestart(ratio)) {
         commitWorktree(cwd, 'org: 决策者上下文落库')
         result.contextOverflow = true
-        result.contextMessage = `决策者「${slotId}」上下文占用 ${Math.round((ratio ?? 0) * 100)}%（≥50%），已落库，建议重启`
+        const pct = Math.round((ratio ?? 0) * 100)
+        if (adapters.agents.statusOf(d.id) === 'running') {
+          result.contextMessage = `决策者「${slotId}」上下文占用 ${pct}%（≥50%），已落库，等待空闲后自动重启`
+        } else {
+          const restarted = await restartDecisionMaker(adapters, root, cwd, slotId)
+          result.contextRestarted = restarted.ok
+          result.contextMessage = restarted.ok
+            ? `决策者「${slotId}」上下文占用 ${pct}%（≥50%），已落库并自动重启（${restarted.newSessionId}）`
+            : `决策者「${slotId}」上下文占用 ${pct}%（≥50%），自动重启失败：${restarted.error ?? '未知错误'}`
+        }
         await notifyRoot(adapters, root, result.contextMessage)
         break
       }
@@ -249,6 +261,7 @@ const CLOCK_OUTPUT_SCHEMA = {
     stallMessage: { type: 'string' },
     contextOverflow: { type: 'boolean' },
     contextMessage: { type: 'string' },
+    contextRestarted: { type: 'boolean' },
     message: { type: 'string' },
   },
   required: ['state', 'idleMs', 'drifted', 'stalled', 'message'],

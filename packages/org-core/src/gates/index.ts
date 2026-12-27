@@ -19,6 +19,14 @@ async function isComplianceCaller(adapters: Adapters, agent: { readonly id: stri
   const session = adapters.sessions.get(agent.id)
   if (!session || session.header.origin !== 'subagent') return false
   try {
+    const root = adapters.subagent.rootOf(agent)
+    const rows = (await adapters.subagent.listDescendants(root.id)) as { id?: string; path?: string }[]
+    const self = rows.find((d) => d.id === agent.id)
+    if (self?.path) return self.path.split('/').pop() === 'compliance'
+  } catch {
+    // 退回 namesOf（旧 mock / listDescendants 不可用）。
+  }
+  try {
     return adapters.subagent.namesOf(agent).self.split('/').pop() === 'compliance'
   } catch {
     return false
