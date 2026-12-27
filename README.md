@@ -50,7 +50,7 @@ pnpm build            # 先构建（dist 不入库，install 前必须 build）
 
 `analysis/` 目录存放整体分析工具与报告（后续会逐步扩充），该目录本身不参与统计。
 
-- 生成代码增长曲线：`pnpm chart` → 运行 `analysis/gen-growth.mjs`，按 commit 历史统计 JavaScript（.ts/.js/.mjs）、JSON、Markdown 三类文件的累计行数，并生成 `analysis/code-growth.html`（三条增长曲线，横轴为 commit 序号）。
+- 生成代码增长曲线：`pnpm chart` → 运行 `analysis/gen-growth.mjs`，按 commit 历史统计业务代码（.ts/.js/.mjs）、单元测试（tests/）、JSON、Markdown 四类文件的累计行数，并生成 `analysis/code-growth.html`（四条增长曲线，横轴为 commit 序号）。
 
 ## 文档
 
