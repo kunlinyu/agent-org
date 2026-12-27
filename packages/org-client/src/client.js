@@ -204,6 +204,8 @@ window.__ModuleLoader__.load({
       const s = snapshot;
 
       const dot = (color) => h('span', { className: 'org-statusbar__dot', style: { background: color } });
+      // 展平后的树节点（ready 时才有；状态条 + 目录树复用）。
+      const nodes = (s.project && s.ready) ? flattenTree(s.tree) : [];
 
       // 递归渲染目录树节点（运行/等待老板/空闲三态由 useSessionStatus + waiting 标记拼出）。
       const renderTree = (node, depth) => {
@@ -248,7 +250,6 @@ window.__ModuleLoader__.load({
         segRight = null;
       } else {
         // 活体 running 从 useSessionStatus 读（IPC）；文件只给结构 + 静默 + 待办。
-        const nodes = flattenTree(s.tree);
         const runningCount = nodes.filter((n) => statuses.get(n.sessionId)?.running === true).length;
         const residentNodes = nodes.filter((n) => !n.slot.startsWith('exec-'));
         const residentCount = residentNodes.length;
@@ -296,8 +297,10 @@ window.__ModuleLoader__.load({
       } else if (!s.ready) {
         content = h('div', { className: 'org-content' }, '等待状态快照…');
       } else if (activeTab === 0) {
-        // 编队/状态：目录树 + 漂移/草案横幅。
+        // 编队/状态：目录树 + 边界（全面暂停）/漂移/草案横幅。
         const banners = [];
+        const allIdle = nodes.length > 0 && nodes.every((n) => statuses.get(n.sessionId)?.running !== true);
+        if (allIdle) banners.push(h('div', { key: 'paused', className: 'org-tree__banner' }, '提示：全面暂停'));
         if (s.drifted) banners.push(h('div', { key: 'drift', className: 'org-tree__banner' }, '提示：编制已变更，尚未 apply（编制漂移）'));
         if (s.hasProposal) banners.push(h('div', { key: 'proposal', className: 'org-tree__banner' }, '提示：有 1 份待确认编制草案'));
         content = h('div', { className: 'org-tree' },
