@@ -53,6 +53,17 @@ export interface InboxProjection {
   skipped: string[]
 }
 
+/** 收件箱详情投影（Step 46）：当前请示 + 同槽位可见线程 + 派生答复/取消信息。 */
+export interface InboxDetail {
+  request: InboxRow
+  /** 同 originSlot 的可见请求（pending + 最近 10 条已终结），按 createdAt 升序。 */
+  thread: InboxRow[]
+  /** 最后一条 answer 事件的回答文本。 */
+  answer?: string
+  /** 最后一条 cancel 事件的原因。 */
+  cancelReason?: string
+}
+
 /** 单任务全貌（任务卡 + spec 状态 + 汇报数）。 */
 export interface TaskProjection {
   taskId: string

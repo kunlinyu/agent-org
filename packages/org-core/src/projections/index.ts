@@ -22,6 +22,8 @@ export {
   buildInboxRow,
   isWaiting,
   INBOX_RECENT_CLOSED_LIMIT,
+  buildInboxDetail,
+  computeInboxDetail,
 } from './requests.js'
 export { computeBusiness, buildTaskProjection } from './business.js'
 export { computeCost, buildCost } from './cost.js'
@@ -46,6 +48,7 @@ export {
 export type {
   InboxRow,
   InboxProjection,
+  InboxDetail,
   TaskProjection,
   BusinessProjection,
   CostProjection,

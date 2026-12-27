@@ -6,7 +6,11 @@ import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { readLayoutText } from '../clock/index.js'
 import { getSyncedLayout } from '../clock/state.js'
-import { computeProjections, type BoardProjection } from '../projections/index.js'
+import {
+  computeProjections,
+  type BoardProjection,
+  type InboxProjection,
+} from '../projections/index.js'
 import {
   buildRosterTree,
   loadLayout,
@@ -25,6 +29,8 @@ export interface PanelView {
   pending: number
   oldestWaitMs?: number
   board: BoardProjection | null
+  /** 收件箱投影（Step 46）：rows 全量 + recentClosed 最近 10 条已终结；行内带 events 时间线。 */
+  inbox: InboxProjection
   /** ready=false 时的原因（例如 layout.yml 无效）。 */
   error?: string
 }
@@ -40,6 +46,15 @@ export function emptyPanelView(): PanelView {
     hasProposal: false,
     pending: 0,
     board: null,
+    inbox: {
+      rows: [],
+      total: 0,
+      pending: 0,
+      waiting: 0,
+      unread: 0,
+      recentClosed: [],
+      skipped: [],
+    },
   }
 }
 
@@ -75,6 +90,7 @@ export async function buildPanelView(
       pending: inbox.pending,
       ...(inbox.oldestWaitMs !== undefined ? { oldestWaitMs: inbox.oldestWaitMs } : {}),
       board: projections.board,
+      inbox,
       error: loaded.error,
     }
   }
@@ -90,5 +106,6 @@ export async function buildPanelView(
     pending: inbox.pending,
     ...(inbox.oldestWaitMs !== undefined ? { oldestWaitMs: inbox.oldestWaitMs } : {}),
     board: projections.board,
+    inbox,
   }
 }

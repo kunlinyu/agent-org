@@ -2,7 +2,7 @@
 // 分层：scan 层（scanRequestRecords，IO）+ 纯派生层（isWaiting / buildInboxRow / buildRequests）。
 import { scanRequestRecords } from './scan.js'
 import type { RequestRecord } from '../requests/types.js'
-import type { InboxProjection, InboxRow } from './types.js'
+import type { InboxDetail, InboxProjection, InboxRow } from './types.js'
 
 /** 收件箱保留的最近已终结记录数。 */
 export const INBOX_RECENT_CLOSED_LIMIT = 10
@@ -74,4 +74,34 @@ export function computeRequests(cwd: string, now: Date | string = new Date()): I
   const nowMs = typeof now === 'string' ? Date.parse(now) : now.getTime()
   const { records, skipped } = scanRequestRecords(cwd)
   return buildRequests(records.map((r) => buildInboxRow(r, nowMs)), skipped)
+}
+
+/** 从收件箱投影里取一条请示的详情（线程 + 正文 + 时间线）。 */
+export function buildInboxDetail(inbox: InboxProjection, requestId: string): InboxDetail | undefined {
+  const request = inbox.rows.find((r) => r.requestId === requestId)
+  if (!request) return undefined
+  const visible = new Set<string>([
+    ...inbox.rows.filter((r) => r.pending).map((r) => r.requestId),
+    ...inbox.recentClosed.map((r) => r.requestId),
+  ])
+  const thread = inbox.rows
+    .filter((r) => r.originSlot === request.originSlot && visible.has(r.requestId))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.requestId.localeCompare(b.requestId))
+  const answerEvent = [...request.events].reverse().find((e) => e.type === 'answer')
+  const cancelEvent = [...request.events].reverse().find((e) => e.type === 'cancel')
+  return {
+    request,
+    thread,
+    ...(answerEvent?.answer !== undefined ? { answer: answerEvent.answer } : {}),
+    ...(cancelEvent?.reason !== undefined ? { cancelReason: cancelEvent.reason } : {}),
+  }
+}
+
+/** 计算收件箱详情投影（now 可注入）。 */
+export function computeInboxDetail(
+  cwd: string,
+  requestId: string,
+  now: Date | string = new Date(),
+): InboxDetail | undefined {
+  return buildInboxDetail(computeRequests(cwd, now), requestId)
 }

@@ -95,8 +95,20 @@ test('panel：owner 可读、字段来自 git 单据、每次现算、不写任�
     assert.strictEqual(view.tree.role, 'HRD')
     assert.strictEqual(view.board.requirements.length, 1)
     assert.strictEqual(view.board.requirements[0].reqId, 'req-panel-1')
+    assert.strictEqual(view.inbox.pending, 1)
     assert.strictEqual(adapters.lastRootId, 'root-panel')
     assert.strictEqual(existsSync(join(dir, 'org', '.status.json')), false)
+
+    const detail = await handler(
+      'inboxDetail',
+      { sessionId: 'root-panel', requestId: 'req-panel-pending' },
+      signal,
+      OWNER,
+    )
+    assert.strictEqual(detail.ok, true)
+    assert.strictEqual(detail.value.request.requestId, 'req-panel-pending')
+    assert.strictEqual(Array.isArray(detail.value.request.events), true)
+    assert.strictEqual(detail.value.thread.length, 1)
 
     // 改真相源 → 下一次调用立即是新数据（无缓存、无快照）。
     writeRequirement(dir, 'req-panel-2', '第二条需求')

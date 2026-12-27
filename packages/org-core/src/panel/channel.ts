@@ -2,11 +2,13 @@
 // 同款用法见 DSH 自带 dsh-timeline：connection.rpc.handle(channel, handler) / client connection.rpc.call。
 import type { Adapters } from '../adapter/index.js'
 import { getClockState } from '../clock/index.js'
+import { computeInboxDetail, type InboxDetail } from '../projections/index.js'
 import { isOrgProject, resolveProjectRoot } from '../shared/index.js'
 import { buildPanelView, emptyPanelView, type PanelView } from './view.js'
 
 export const ORG_PANEL_CHANNEL = '/agent-org'
 export const ORG_PANEL_METHOD = 'panel'
+export const ORG_INBOX_DETAIL_METHOD = 'inboxDetail'
 
 interface RpcPeerLike {
   principal?: { kind?: string }
@@ -17,7 +19,7 @@ interface RpcFailure {
   error: { code: string; message: string; details: Record<string, never> }
 }
 
-type RpcResult = { ok: true; value: PanelView } | RpcFailure
+type RpcResult = { ok: true; value: PanelView | InboxDetail | null | undefined } | RpcFailure
 
 function failure(code: string, message: string): RpcFailure {
   return { ok: false, error: { code, message, details: {} } }
@@ -50,7 +52,7 @@ export function createOrgPanelHandler(adapters: Adapters) {
     if (peer?.principal?.kind !== 'owner') {
       return failure('org/forbidden', 'Agent Org panel requires owner access')
     }
-    if (method !== ORG_PANEL_METHOD) {
+    if (method !== ORG_PANEL_METHOD && method !== ORG_INBOX_DETAIL_METHOD) {
       return failure('org/unknown-method', `Unknown method: ${method}`)
     }
     const sessionId =
@@ -65,7 +67,17 @@ export function createOrgPanelHandler(adapters: Adapters) {
       const session = adapters.sessions.get(sessionId)
       const cwd = session?.header.cwd ? resolveProjectRoot(session.header.cwd) : undefined
       if (!cwd || !isOrgProject(cwd)) {
-        return { ok: true, value: emptyPanelView() }
+        return { ok: true, value: method === ORG_INBOX_DETAIL_METHOD ? null : emptyPanelView() }
+      }
+      if (method === ORG_INBOX_DETAIL_METHOD) {
+        const requestId =
+          payload !== null && typeof payload === 'object'
+            ? (payload as { requestId?: unknown }).requestId
+            : undefined
+        if (typeof requestId !== 'string' || requestId.length === 0) {
+          return failure('org/invalid-request', 'inboxDetail requires { sessionId, requestId }')
+        }
+        return { ok: true, value: computeInboxDetail(cwd, requestId) ?? null }
       }
       const rootId = resolveRootSessionId(adapters, sessionId) ?? sessionId
       const view = await buildPanelView(adapters, { id: rootId }, cwd, getClockState(rootId).silenced)

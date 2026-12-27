@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { RequestStore } from '../../packages/org-core/dist/requests/store.js'
 import {
+  buildInboxDetail,
+  computeInboxDetail,
   computeRequests,
   INBOX_RECENT_CLOSED_LIMIT,
 } from '../../packages/org-core/dist/projections/index.js'
@@ -76,6 +78,54 @@ test('Step 45：recentClosed 只留最近 10 条已终结（倒序），不影�
     assert.strictEqual(inbox.rows.length, 13, 'rows / total 仍含全部单据（事实源不丢）')
     assert.strictEqual(inbox.total, 13)
     assert.strictEqual(inbox.pending, 1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('Step 46：buildInboxDetail 给出 请求正文 + 时间线 + 同槽位线程；答复/取消原因可回读', () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    writeRequest(store, 'req-rd-old', {
+      originSlot: 'rd',
+      status: 'answered',
+      read: true,
+      createdAt: '2026-12-27T01:00:00.000Z',
+      events: [
+        { type: 'request', at: '2026-12-27T01:00:00.000Z', originSessionId: 'session-rd', originSlot: 'rd' },
+        { type: 'answer', at: '2026-12-27T01:05:00.000Z', answer: '按方案 A', by: 'hrd' },
+      ],
+    })
+    writeRequest(store, 'req-rd-new', { originSlot: 'rd', createdAt: '2026-12-27T02:00:00.000Z' })
+    writeRequest(store, 'req-pm-canceled', {
+      originSlot: 'pm',
+      status: 'canceled',
+      read: true,
+      createdAt: '2026-12-27T03:00:00.000Z',
+      events: [
+        { type: 'request', at: '2026-12-27T03:00:00.000Z', originSessionId: 'session-rd', originSlot: 'pm' },
+        { type: 'cancel', at: '2026-12-27T03:05:00.000Z', reason: '已过期', by: 'hrd' },
+      ],
+    })
+    const inbox = computeRequests(dir, '2026-12-27T12:00:00.000Z')
+
+    const detail = buildInboxDetail(inbox, 'req-rd-new')
+    assert.strictEqual(detail.request.requestId, 'req-rd-new')
+    assert.strictEqual(detail.request.originSessionId, 'session-rd')
+    assert.strictEqual(detail.request.events[0].type, 'request')
+    assert.deepStrictEqual(detail.thread.map((r) => r.requestId), ['req-rd-old', 'req-rd-new'])
+    assert.strictEqual(detail.answer, undefined)
+
+    const answered = buildInboxDetail(inbox, 'req-rd-old')
+    assert.strictEqual(answered.answer, '按方案 A')
+    assert.strictEqual(answered.request.pending, false)
+
+    const canceled = buildInboxDetail(inbox, 'req-pm-canceled')
+    assert.strictEqual(canceled.cancelReason, '已过期')
+
+    assert.strictEqual(computeInboxDetail(dir, 'req-rd-new', '2026-12-27T12:00:00.000Z').request.requestId, 'req-rd-new')
+    assert.strictEqual(computeInboxDetail(dir, 'req-missing', '2026-12-27T12:00:00.000Z'), undefined)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
