@@ -4,6 +4,7 @@
       const [snapshot, setSnapshot] = React.useState(null);
       const [statsHover, setStatsHover] = React.useState(false);
       const [activeTab, setActiveTab] = React.useState(0);
+      const [reloadSeq, setReloadSeq] = React.useState(0);
 
       React.useEffect(() => {
         let alive = true;
@@ -16,7 +17,7 @@
         // 近实时：每 5s 轮询 Host 投影（connection.rpc）；活体 running 由 useSessionStatus 订阅。
         const timer = setInterval(() => { load().catch(() => {}); }, 5000);
         return () => { alive = false; controller.abort(); clearInterval(timer); };
-      }, [sessionId]);
+      }, [sessionId, reloadSeq]);
 
       if (snapshot === null) {
         return h('div', { className: 'org-overview' },
@@ -95,6 +96,8 @@
         content = h(RosterTab, { statuses, tree: s.tree, nodes, drifted: s.drifted, hasProposal: s.hasProposal });
       } else if (activeTab === 1) {
         content = h(BoardTab, { board: s.board });
+      } else if (activeTab === 2) {
+        content = h(InboxTab, { inbox: s.inbox, sessionId, onRefresh: () => setReloadSeq((n) => n + 1) });
       } else {
         content = h('div', { className: 'org-content' }, TAB_CONTENT[TABS[activeTab]]);
       }
