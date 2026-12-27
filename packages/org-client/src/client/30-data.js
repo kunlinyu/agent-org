@@ -26,6 +26,7 @@
           pending: view.pending ?? 0,
           oldestWait: oldestMs === null ? null : Math.max(0, Math.floor(oldestMs / 86400000)) + ' 天',
           board: view.board && typeof view.board === 'object' ? view.board : null,
+          inbox: view.inbox && typeof view.inbox === 'object' ? view.inbox : null,
         };
       } catch (err) {
         void err;

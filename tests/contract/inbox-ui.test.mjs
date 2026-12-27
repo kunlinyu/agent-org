@@ -138,3 +138,31 @@ test('Step 47：空收件箱显示空态；等待时长封装分钟/小时/天',
   assert.strictEqual(ui.inboxWaitLabel(2 * 60 * 60 * 1000), '2 小时')
   assert.strictEqual(ui.inboxWaitLabel(3 * 86400000), '3 天')
 })
+
+test('readPanel 必须透传 inbox 投影（回归：漏映射导致收件箱空）', async () => {
+  const source = readFileSync(
+    new URL('../../packages/org-client/src/client/30-data.js', import.meta.url),
+    'utf8',
+  )
+  const inbox = { rows: [{ requestId: 'r1' }], total: 1, pending: 1, waiting: 0, unread: 1, recentClosed: [], skipped: [] }
+  const connection = {
+    rpc: {
+      call: async (channel, method, payload) => {
+        assert.strictEqual(channel, '/agent-org')
+        assert.strictEqual(method, 'panel')
+        assert.deepStrictEqual(payload, { sessionId: 'sid' })
+        return {
+          ok: true,
+          value: {
+            project: true, ready: true, silenced: false, tree: null, drifted: false, hasProposal: false,
+            pending: 1, oldestWaitMs: 1000, board: { requirements: [], tasks: [], milestones: [], reports: [], doneCount: { requirements: 0, tasks: 0 }, skipped: [] }, inbox,
+          },
+        }
+      },
+    },
+  }
+  const api = new Function('connectionRef', source + '\nreturn { readPanel };')(connection)
+  const view = await api.readPanel(connection, 'sid', new AbortController().signal)
+  assert.deepStrictEqual(view.inbox, inbox)
+  assert.strictEqual(view.pending, 1)
+})
