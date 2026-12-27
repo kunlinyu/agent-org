@@ -1,5 +1,5 @@
     // 看板 tab（Step 44）：三层（milestone → 活跃需求/任务 → 最近汇报）+ 筛选排序 + 展开详情。
-    // 数据来自 org/.status.json 的 board（Step 43 投影）；本组件不重算、只读展示。
+    // 数据来自 org-core 的 panel 投影（connection.rpc；Step 44 返工后不落盘）；本组件只读展示。
     const BOARD_MILESTONE_LABEL = { done: '✓ 完成', doing: '进行中', todo: '未开始' };
 
     function boardTime(iso) {
@@ -203,7 +203,7 @@
       const [copiedPath, setCopiedPath] = React.useState('');
 
       if (!board) {
-        return h('div', { className: 'org-content' }, '等待看板快照…');
+        return h('div', { className: 'org-content' }, '等待看板投影…');
       }
 
       const requirements = Array.isArray(board.requirements) ? board.requirements : [];

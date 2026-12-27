@@ -1,15 +1,3 @@
-    // 检测当前会话是否为 org 项目（workspace 下有 org/layout.yml）。
-    async function isOrgProject(remote, sessionId, signal) {
-      try {
-        const listing = await remote.workspaceFiles.list(sessionId, 'org', signal);
-        if (!listing.ok || !listing.value) return false;
-        return listing.value.entries.some((e) => e.type === 'file' && e.name === 'layout.yml');
-      } catch (err) {
-        void err;
-        return false;
-      }
-    }
-
     // 展平编队树 → 节点列表（含 sessionId）。
     function flattenTree(node, out = []) {
       if (!node) return out;
@@ -18,29 +6,29 @@
       return out;
     }
 
-    // 读 org-core 写的状态条快照 org/.status.json（只含文件派生状态；活体 running 走 useSessionStatus）。
-    async function readStatusbar(remote, sessionId, signal) {
-      const project = await isOrgProject(remote, sessionId, signal);
-      if (!project) return { project: false };
-      let snap;
+    // 读 org-core 的 Host→Client 面板投影（connection.rpc；纯内存）。
+    // 投影每次由 Host 从项目 git 原文件现算；不落盘。返回 null = 本次读取失败（保留上一次结果）。
+    async function readPanel(connection, sessionId, signal) {
       try {
-        const read = await remote.workspaceFiles.read(sessionId, 'org/.status.json', {}, signal);
-        if (!read.ok || !read.value) return { project: true, ready: false };
-        snap = JSON.parse(read.value.text);
+        const res = await connection.rpc.call('/agent-org', 'panel', { sessionId }, signal);
+        if (!res || res.ok !== true || !res.value) return null;
+        const view = res.value;
+        if (!view.project) return { project: false };
+        if (!view.ready) return { project: true, ready: false, error: view.error || '' };
+        const oldestMs = typeof view.oldestWaitMs === 'number' ? view.oldestWaitMs : null;
+        return {
+          project: true,
+          ready: true,
+          silenced: view.silenced === true,
+          tree: view.tree ?? null,
+          drifted: view.drifted === true,
+          hasProposal: view.hasProposal === true,
+          pending: view.pending ?? 0,
+          oldestWait: oldestMs === null ? null : Math.max(0, Math.floor(oldestMs / 86400000)) + ' 天',
+          board: view.board && typeof view.board === 'object' ? view.board : null,
+        };
       } catch (err) {
         void err;
-        return { project: true, ready: false };
+        return null;
       }
-      const oldestMs = typeof snap.oldestWaitMs === 'number' ? snap.oldestWaitMs : null;
-      return {
-        project: true,
-        ready: true,
-        silenced: snap.silenced === true,
-        tree: snap.tree ?? null,
-        drifted: snap.drifted === true,
-        hasProposal: snap.hasProposal === true,
-        pending: snap.pending ?? 0,
-        oldestWait: oldestMs === null ? null : Math.max(0, Math.floor(oldestMs / 86400000)) + ' 天',
-        board: snap.board && typeof snap.board === 'object' ? snap.board : null,
-      };
     }

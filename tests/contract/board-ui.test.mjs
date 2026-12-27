@@ -142,8 +142,8 @@ test('Step 44：点击展开详情（hook 状态）——需求描述 / 验收�
   }
 })
 
-test('Step 44：空项目与快照缺失态', () => {
-  assert.ok(textOf(loadBoardUi().BoardTab({ board: null })).includes('等待看板快照'))
+test('Step 44：空项目与投影缺失态', () => {
+  assert.ok(textOf(loadBoardUi().BoardTab({ board: null })).includes('等待看板投影'))
   const empty = textOf(loadBoardUi().BoardTab({
     board: { requirements: [], tasks: [], milestones: [], reports: [], doneCount: { requirements: 0, tasks: 0 }, skipped: [] },
   }))

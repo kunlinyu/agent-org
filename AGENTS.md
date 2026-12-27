@@ -56,7 +56,7 @@
 7. **运行时安装的 link 包可能变 `absent`**：DSH 重启后，`install_bundle` 用本地目录 link 的包会失效（Config 状态 `absent`），需重新 `remove_bundle` + `install_bundle`。
 8. **bundle 分发走插件安装机制**：正式分发用 `install_bundle` 的 git URL（monorepo 需 `path:` 指向子包，如 `...agent-org.git#<commit>&path:packages/org-core`）或 npm registry，**不走手动 git clone**。框架走插件安装、项目走 git clone，两者分离。
 9. **Step 17 类动态验证必须「全新会话」，禁止 resume 旧会话**：DSH 重启后 resume 的 roster，`agents.get(rdId)` 拿不到 live agent（resumed 子代理不在 `ctx.agents` 注册表），`org_spawn_executor` 报「仅限 rd 或 root」。resume 场景是 Step 33（跨重启恢复）的范畴，Step 17 单会话闭环不覆盖它。
-10. **Host→Client 通道分两类**：运行/空闲（活体 agent 状态）走客户端 `useSessionStatus`（slot 标准 hook，Host 以 `api-session/status` 事件推送，纯内存 IPC）；待办/漂移/草案/静默（org 文件派生，git 真相源）走 `org/.status.json` 快照。**不要把活体状态写进文件快照**。
+10. **Host→Client 通道**：运行/空闲（活体 agent 状态）走客户端 `useSessionStatus`（slot 标准 hook，Host 以 `api-session/status` 事件推送，纯内存 IPC）；其余面板数据（待办/漂移/草案/静默/编队树/看板）**只能在内存中计算并经内存通道传给 Client**（Host 用 `connection.rpc.handle('/agent-org')` 注册，Client 用 `connection.rpc.call` 取，每次从项目 git 原文件现算）。**禁止用点开头的文件（如 `org/.status.json`）记录或缓存面板数据；项目 git 原文件是唯一事实源，投影不落盘。**
 11. **动手实现前先确认 DSH 原生是否已有现成能力**（`cordis_inspect` 查 Service/Event/Slot + 读 DSH 源码）：避免重复造轮子。教训：Step 36 选「写文件快照」作 Host→Client 通道，Step 40 才发现 DSH 已内置 `session-status` 服务（`api-session/status` 事件推送），推倒重来；子 tab 样式也因没先对齐「原生 tab 长啥样」返工三轮。**先 spike 原生能力，再动手。**
 
 ## 当前框架结构速览

@@ -1,7 +1,7 @@
 // clock 契约测试：整体执行状态投影 + 停滞/静默/漂移判定 + startClock 集成。
 import { test } from 'node:test'
 import assert from 'node:assert'
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
@@ -154,33 +154,20 @@ test('session/event 刷新活动时间，避免误报停滞', async () => {
   clock.dispose()
 })
 
-test('session/event 触发快照刷新（节流 + 写文件派生快照：silenced + tree）', async () => {
+test('startClock tick / session/event 不再写任何状态文件（无 .status.json）', async () => {
   const tmp = mkdtempSync(join(tmpdir(), 'org-clock-'))
   const t = { value: 0 }
   const a = makeAdapters(['idle'])
   markSyncedLayout('layout: A')
   const clock = startClock(a, ROOT, tmp, makeDeps(t))
 
-  // 等初始 tick 写完快照。
   await new Promise((resolve) => setTimeout(resolve, 10))
-
-  // 时间越过 2s 节流 → onEvent 触发快照刷新（活体状态已不在快照里，这里验证文件派生快照重写成功）。
   t.value = 3000
   a.state.onEvent()
   await new Promise((resolve) => setTimeout(resolve, 10))
 
-  const snap = JSON.parse(readFileSync(join(tmp, 'org', '.status.json'), 'utf8'))
-  assert.strictEqual(snap.silenced, false)
-  assert.strictEqual(snap.tree.slot, 'lead')
-  assert.strictEqual(snap.tree.role, 'HRD')
-  assert.deepStrictEqual(snap.board, {
-    requirements: [],
-    tasks: [],
-    milestones: [],
-    reports: [],
-    doneCount: { requirements: 0, tasks: 0 },
-    skipped: [],
-  })
+  assert.strictEqual(existsSync(join(tmp, 'org', '.status.json')), false)
+  assert.strictEqual(existsSync(join(tmp, 'org')), false, '不再创建 org 目录（投影不落盘）')
   clock.dispose()
   rmSync(tmp, { recursive: true, force: true })
 })

@@ -1,11 +1,11 @@
     // apply 时绑定 ctx.remote / ctx.uiWorkspace，供组件闭包读取（模块级 mutable 变量，factory 仅运行一次）。
-    let remoteRef = null;
+    let connectionRef = null;
     let uiWorkspaceRef = null;
 
     return {
-      inject: ['slots', 'sidebarRightTabs', 'remote', 'remote.workspaceFiles', 'uiWorkspace'],
+      inject: ['slots', 'sidebarRightTabs', 'connection', 'uiWorkspace'],
       apply(ctx) {
-        remoteRef = ctx.remote;
+        connectionRef = ctx.connection;
         uiWorkspaceRef = ctx.uiWorkspace;
         ctx.effect(() => ctx.sidebarRightTabs.register({
           id: ORG_ID,

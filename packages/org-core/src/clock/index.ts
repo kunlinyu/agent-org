@@ -1,15 +1,14 @@
 // clock：停滞/静默/编制漂移检测（timer）+ 会话活动实时触发（session/event）+ org_clock_check 手动触发（调试/验证）。
 // 事件来源（Q2 A+B）：A=文件 mtime（org 单据最新写入，真相源/冷启动兜底）；B=session/event（实时刷新活动时间）。
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { resolveMemberId } from '../adapter/subagent.js'
-import { loadLayout, buildRosterTree, DEFAULT_LAYOUT, type DescendantEntry } from '../roster/index.js'
+import type { DescendantEntry } from '../roster/index.js'
 import { bindCallerContext, commitWorktree, renderJson, type LocalToolDefinition } from '../shared/index.js'
 import { computeExecutionState, decideSilence, decideStall, getSyncedLayout } from './state.js'
 import { contextRatio, decideContextRestart } from '../model/context.js'
-import { computeProjections } from '../projections/index.js'
 
 /** 可注入依赖（测试用短间隔 / 假 now / 假 mtime）。 */
 export interface ClockDeps {
@@ -122,41 +121,6 @@ async function notifyRoot(_adapters: Adapters, _root: AgentRef, message: string)
   console.log(`[org-core][clock] ${message}`)
 }
 
-/** 状态条快照实时刷新的最小间隔（session/event 触发时节流，避免每个事件都写盘）。 */
-const SNAPSHOT_MIN_INTERVAL_MS = 2000
-
-/** 写状态条快照到 org/.status.json（供 client 面板读取；gitignored，best-effort）。
- * 只含文件派生的状态（静默/待办/漂移/草案 + 编队树结构与 waiting 标记 + 看板投影 board）；活体 running/idle 由 client useSessionStatus 读。 */
-async function writeStatusSnapshot(adapters: Adapters, root: AgentRef, cwd: string, silenced: boolean): Promise<void> {
-  try {
-    const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
-    const projections = computeProjections(cwd)
-    const inbox = projections.requests
-    // 编队树（Step 38-39）：layout 层级 + 角色名 + sessionId + waiting 标记（等待老板）。
-    const loaded = loadLayout(cwd)
-    const layout = loaded.ok ? loaded.layout : DEFAULT_LAYOUT
-    const tree = buildRosterTree(layout, descendants, root.id, projections)
-    // 编制漂移 / 待确认草案（只读横幅，Step 39）。
-    const currentLayout = readLayoutText(cwd)
-    const synced = getSyncedLayout()
-    const drifted = synced !== undefined && currentLayout !== undefined && currentLayout !== synced
-    const hasProposal = existsSync(join(cwd, 'org', 'roster-proposed.yml'))
-    const snapshot = {
-      silenced,
-      tree,
-      drifted,
-      hasProposal,
-      pending: inbox.pending,
-      ...(inbox.oldestWaitMs !== undefined ? { oldestWaitMs: inbox.oldestWaitMs } : {}),
-      board: projections.board,
-    }
-    mkdirSync(join(cwd, 'org'), { recursive: true })
-    writeFileSync(join(cwd, 'org', '.status.json'), JSON.stringify(snapshot))
-  } catch {
-    // 快照写入 best-effort，失败不影响检测主流程。
-  }
-}
-
 /** 执行一次停滞/静默/漂移检测（timer 与 org_clock_check 共用）。 */
 export async function runClockCheck(
   adapters: Adapters,
@@ -244,27 +208,17 @@ export function startClock(adapters: Adapters, root: AgentRef, cwd: string, deps
   state.lastActivityMs = now()
   state.silenced = false
 
-  // 快照近实时刷新：session/event 触发时写快照（节流 2s），让状态条及时反映 agent 状态/待办变化。
-  let lastSnapshotMs = 0
-  const refreshSnapshot = async (): Promise<void> => {
-    const nowMs = now()
-    if (nowMs - lastSnapshotMs < SNAPSHOT_MIN_INTERVAL_MS) return
-    lastSnapshotMs = nowMs
-    await writeStatusSnapshot(adapters, root, cwd, state.silenced)
-  }
-
-  // B：session/event 实时刷新「最近活动时间」、退出静默，并近实时刷快照。
+  // B：session/event 实时刷新「最近活动时间」并退出静默。
+  // 面板数据由 client 经 connection.rpc 按需拉取（projection 现算，不写盘）。
   const offEvent = adapters.projection.onSessionEvent(() => {
     state.lastActivityMs = now()
     state.silenced = false
-    void refreshSnapshot().catch(() => {})
   })
 
-  // A + 检测：timer 周期检查（附带写状态条快照 org/.status.json，作为兜底）。
+  // A + 检测：timer 周期检查。
   const tick = async (): Promise<void> => {
     try {
-      const result = await runClockCheck(adapters, root, cwd, state, deps)
-      await writeStatusSnapshot(adapters, root, cwd, result.state === 'silenced')
+      await runClockCheck(adapters, root, cwd, state, deps)
     } catch {
       // 检测失败不抛出（timer 回调内静默）。
     }
@@ -322,7 +276,6 @@ function definitionClockCheck(adapters: Adapters): LocalToolDefinition {
       const a = args as { thresholdMs?: number }
       const thresholdMs = typeof a.thresholdMs === 'number' ? a.thresholdMs : 0
       const r = await runClockCheck(adapters, root, ctx.cwd, state, { thresholdMs })
-      await writeStatusSnapshot(adapters, root, ctx.cwd, r.state === 'silenced')
       const message = r.contextOverflow
         ? (r.contextMessage ?? '上下文溢出')
         : r.drifted

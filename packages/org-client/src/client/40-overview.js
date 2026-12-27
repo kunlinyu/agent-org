@@ -9,11 +9,11 @@
         let alive = true;
         const controller = new AbortController();
         const load = async () => {
-          const s = await readStatusbar(remoteRef, sessionId, controller.signal);
-          if (alive) setSnapshot(s);
+          const s = await readPanel(connectionRef, sessionId, controller.signal);
+          if (alive && s !== null) setSnapshot(s);
         };
         load().catch(() => {});
-        // 近实时：每 5s 轮询快照（文件派生数据）；活体 running 由 useSessionStatus 订阅，无需轮询。
+        // 近实时：每 5s 轮询 Host 投影（connection.rpc）；活体 running 由 useSessionStatus 订阅。
         const timer = setInterval(() => { load().catch(() => {}); }, 5000);
         return () => { alive = false; controller.abort(); clearInterval(timer); };
       }, [sessionId]);
@@ -25,6 +25,7 @@
         );
       }
       const s = snapshot;
+      const unavailable = s.error ? '面板投影不可用：' + s.error : '等待面板投影…';
 
       const dot = (color) => h('span', { className: 'org-statusbar__dot', style: { background: color } });
       // 展平后的树节点（ready 时才有；状态条复用）。
@@ -39,11 +40,11 @@
         segRight = null;
       } else if (!s.ready) {
         segLeft = h('span', { className: 'org-statusbar__strong' },
-          dot(STATE_COLOR.silenced), '等待状态快照…');
+          dot(STATE_COLOR.silenced), unavailable);
         segMid = null;
         segRight = null;
       } else {
-        // 活体 running 从 useSessionStatus 读（IPC）；文件只给结构 + 静默 + 待办。
+        // 活体 running 从 useSessionStatus 读（IPC）；Host 投影只给结构 + 静默 + 待办。
         const runningCount = nodes.filter((n) => statuses.get(n.sessionId)?.running === true).length;
         const residentNodes = nodes.filter((n) => !n.slot.startsWith('exec-'));
         const residentCount = residentNodes.length;
@@ -89,7 +90,7 @@
       if (!s.project) {
         content = h('div', { className: 'org-content' }, '未检测到项目（无 org/layout.yml）');
       } else if (!s.ready) {
-        content = h('div', { className: 'org-content' }, '等待状态快照…');
+        content = h('div', { className: 'org-content' }, unavailable);
       } else if (activeTab === 0) {
         content = h(RosterTab, { statuses, tree: s.tree, nodes, drifted: s.drifted, hasProposal: s.hasProposal });
       } else if (activeTab === 1) {
