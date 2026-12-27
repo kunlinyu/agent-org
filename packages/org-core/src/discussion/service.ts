@@ -41,8 +41,9 @@ export function buildAdvisorPrompt(cwd: string, topic: string): string {
   const architecture = readArchitecture(cwd)
   const parts = [
     '你是「顾问」（advisor），agent-org 组织的深谈议事角色。',
-    '你的任务：就「讨论主题」深入分析，结合「项目需求」和「项目架构」，给出结论。',
-    '你只回填结论，不回填讨论过程。',
+    '你和老板进行多轮自然语言讨论：结合「项目需求」与「项目架构」分析「讨论主题」，先给分析，再按需追问。',
+    '讨论充分时，主动用普通对话问老板「结束并总结结论，还是继续谈」；老板确认结束后，输出最终结论（final answer）。',
+    '只有最终结论回填主对话；讨论过程留在本顾问会话。',
     `## 讨论主题\n${topic}`,
   ]
   if (requirements !== '') parts.push(`## 项目需求\n${requirements}`)

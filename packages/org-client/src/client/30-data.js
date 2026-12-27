@@ -32,3 +32,18 @@
         return null;
       }
     }
+
+    // 收件箱写动作（answer / consult / mergeRequests）：同一条 connection.rpc 通道。
+    async function callOrgAction(method, payload) {
+      try {
+        const res = await connectionRef.rpc.call('/agent-org', method, payload);
+        if (!res || res.ok !== true) {
+          return { ok: false, error: (res && res.error && res.error.message) || '请求失败' };
+        }
+        const value = res.value || {};
+        if (value && value.ok === false) return value;
+        return value;
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
+    }

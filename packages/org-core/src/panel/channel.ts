@@ -4,11 +4,20 @@ import type { Adapters } from '../adapter/index.js'
 import { getClockState } from '../clock/index.js'
 import { computeInboxDetail, type InboxDetail } from '../projections/index.js'
 import { isOrgProject, resolveProjectRoot } from '../shared/index.js'
+import {
+  answerFromPanel,
+  consultFromPanel,
+  mergeFromPanel,
+  type PanelActionResult,
+} from './actions.js'
 import { buildPanelView, emptyPanelView, type PanelView } from './view.js'
 
 export const ORG_PANEL_CHANNEL = '/agent-org'
 export const ORG_PANEL_METHOD = 'panel'
 export const ORG_INBOX_DETAIL_METHOD = 'inboxDetail'
+export const ORG_ANSWER_METHOD = 'answer'
+export const ORG_CONSULT_METHOD = 'consult'
+export const ORG_MERGE_METHOD = 'mergeRequests'
 
 interface RpcPeerLike {
   principal?: { kind?: string }
@@ -19,7 +28,13 @@ interface RpcFailure {
   error: { code: string; message: string; details: Record<string, never> }
 }
 
-type RpcResult = { ok: true; value: PanelView | InboxDetail | null | undefined } | RpcFailure
+type RpcResult =
+  | { ok: true; value: PanelView | InboxDetail | null | undefined | PanelActionResult }
+  | RpcFailure
+
+function payloadOf(payload: unknown): Record<string, unknown> {
+  return payload !== null && typeof payload === 'object' ? (payload as Record<string, unknown>) : {}
+}
 
 function failure(code: string, message: string): RpcFailure {
   return { ok: false, error: { code, message, details: {} } }
@@ -52,13 +67,17 @@ export function createOrgPanelHandler(adapters: Adapters) {
     if (peer?.principal?.kind !== 'owner') {
       return failure('org/forbidden', 'Agent Org panel requires owner access')
     }
-    if (method !== ORG_PANEL_METHOD && method !== ORG_INBOX_DETAIL_METHOD) {
+    if (
+      method !== ORG_PANEL_METHOD
+      && method !== ORG_INBOX_DETAIL_METHOD
+      && method !== ORG_ANSWER_METHOD
+      && method !== ORG_CONSULT_METHOD
+      && method !== ORG_MERGE_METHOD
+    ) {
       return failure('org/unknown-method', `Unknown method: ${method}`)
     }
-    const sessionId =
-      payload !== null && typeof payload === 'object'
-        ? (payload as { sessionId?: unknown }).sessionId
-        : undefined
+    const fields = payloadOf(payload)
+    const sessionId = fields.sessionId
     if (typeof sessionId !== 'string' || sessionId.length === 0) {
       return failure('org/invalid-request', 'panel requires { sessionId: string }')
     }
@@ -67,19 +86,63 @@ export function createOrgPanelHandler(adapters: Adapters) {
       const session = adapters.sessions.get(sessionId)
       const cwd = session?.header.cwd ? resolveProjectRoot(session.header.cwd) : undefined
       if (!cwd || !isOrgProject(cwd)) {
-        return { ok: true, value: method === ORG_INBOX_DETAIL_METHOD ? null : emptyPanelView() }
+        if (method === ORG_PANEL_METHOD) return { ok: true, value: emptyPanelView() }
+        if (method === ORG_INBOX_DETAIL_METHOD) return { ok: true, value: null }
+        return failure('org/not-project', '当前会话不是 agent-org 项目')
       }
+      const rootId = resolveRootSessionId(adapters, sessionId) ?? sessionId
       if (method === ORG_INBOX_DETAIL_METHOD) {
-        const requestId =
-          payload !== null && typeof payload === 'object'
-            ? (payload as { requestId?: unknown }).requestId
-            : undefined
+        const requestId = fields.requestId
         if (typeof requestId !== 'string' || requestId.length === 0) {
           return failure('org/invalid-request', 'inboxDetail requires { sessionId, requestId }')
         }
         return { ok: true, value: computeInboxDetail(cwd, requestId) ?? null }
       }
-      const rootId = resolveRootSessionId(adapters, sessionId) ?? sessionId
+      if (method === ORG_ANSWER_METHOD) {
+        const requestId = fields.requestId
+        const answer = fields.answer
+        if (typeof requestId !== 'string' || requestId.length === 0 || typeof answer !== 'string') {
+          return failure('org/invalid-request', 'answer requires { sessionId, requestId, answer: string }')
+        }
+        return {
+          ok: true,
+          value: await answerFromPanel(adapters, { rootId, sessionId, cwd, requestId, answer }),
+        }
+      }
+      if (method === ORG_CONSULT_METHOD) {
+        const topic = fields.topic
+        if (typeof topic !== 'string' || topic.trim().length === 0) {
+          return failure('org/invalid-request', 'consult requires { sessionId, topic: string }')
+        }
+        return {
+          ok: true,
+          value: await consultFromPanel(adapters, { rootId, sessionId, cwd, topic: topic.trim() }),
+        }
+      }
+      if (method === ORG_MERGE_METHOD) {
+        const requestIds = fields.requestIds
+        const reason = fields.reason
+        const answer = fields.answer
+        if (
+          !Array.isArray(requestIds)
+          || requestIds.some((id) => typeof id !== 'string')
+          || typeof reason !== 'string'
+          || typeof answer !== 'string'
+        ) {
+          return failure('org/invalid-request', 'mergeRequests requires { sessionId, requestIds: string[], reason, answer }')
+        }
+        return {
+          ok: true,
+          value: await mergeFromPanel(adapters, {
+            rootId,
+            sessionId,
+            cwd,
+            requestIds: requestIds as string[],
+            reason,
+            answer,
+          }),
+        }
+      }
       const view = await buildPanelView(adapters, { id: rootId }, cwd, getClockState(rootId).silenced)
       return { ok: true, value: view }
     } catch (error: unknown) {

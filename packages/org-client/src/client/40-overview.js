@@ -97,7 +97,14 @@
       } else if (activeTab === 1) {
         content = h(BoardTab, { board: s.board });
       } else if (activeTab === 2) {
-        content = h(InboxTab, { inbox: s.inbox, sessionId, onRefresh: () => setReloadSeq((n) => n + 1) });
+        content = h(InboxTab, {
+          inbox: s.inbox,
+          sessionId,
+          onAnswer: (requestId, answer) => callOrgAction('answer', { sessionId, requestId, answer }),
+          onConsult: (topic) => callOrgAction('consult', { sessionId, topic }),
+          onMerge: (requestIds, reason, answer) => callOrgAction('mergeRequests', { sessionId, requestIds, reason, answer }),
+          onRefresh: () => setReloadSeq((n) => n + 1),
+        });
       } else {
         content = h('div', { className: 'org-content' }, TAB_CONTENT[TABS[activeTab]]);
       }

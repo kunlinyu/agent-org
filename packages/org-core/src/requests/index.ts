@@ -3,6 +3,8 @@ export { RequestStore, REQUESTS_DIR } from './store.js'
 export { requestUser, answerRequest, cancelRequest, toToolResult } from './service.js'
 export type { RequestContext } from './service.js'
 export { registerRequestTools } from './tools.js'
+export { InboxMergeStore, INBOX_MERGES_DIR, mergeInboxRequests } from './inbox-merge.js'
+export type { InboxMergeRecord, MergeInboxArgs, MergeInboxResult } from './inbox-merge.js'
 export type {
   RequestStatus,
   RequestEvent,

@@ -33,6 +33,9 @@ test('buildAdvisorPrompt 含 persona + 主题 + 需求 + 架构', () => {
     assert.ok(prompt.includes('讨论主题X'), '含讨论主题')
     assert.ok(prompt.includes('内容A'), '含需求')
     assert.ok(prompt.includes('内容B'), '含架构')
+    assert.ok(prompt.includes('多轮'), '应要求多轮对话')
+    assert.ok(prompt.includes('最终结论'), '结束时应产出最终结论')
+    assert.ok(prompt.includes('回填主对话'), '只有结论回填主对话')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
