@@ -1,4 +1,4 @@
-// cost 契约测试：org_cost_report 估算层（求和工时 + 非账单标注）。
+// cost 契约测试：成本报告为纯 token 计量（Step 49 已去掉工时估算），并标注非账单。
 import { test } from 'node:test'
 import assert from 'node:assert'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -11,7 +11,7 @@ function makeProject() {
   return mkdtempSync(join(tmpdir(), 'org-cost-'))
 }
 
-test('computeCostReport 返回估算值并标注非账单', () => {
+test('computeCostReport 返回纯 token 报告：无工时字段、含分组骨架并标注非账单', () => {
   const dir = makeProject()
   try {
     const store = new TaskStore(dir)
@@ -35,9 +35,12 @@ test('computeCostReport 返回估算值并标注非账单', () => {
     })
     const report = computeCostReport(dir)
     assert.strictEqual(report.implemented, true)
-    assert.strictEqual(report.estimatedMinutes, 90)
-    assert.strictEqual(report.estimatedHours, 1.5)
-    assert.strictEqual(report.estimatedTaskCount, 1)
+    assert.strictEqual(report.totalTokens, 0)
+    assert.strictEqual(report.tokenCost, 0)
+    assert.deepStrictEqual(report.groups, { agent: [], model: [], task: [] })
+    assert.strictEqual('estimatedMinutes' in report, false, '工时估算字段应已移除')
+    assert.strictEqual('estimatedHours' in report, false)
+    assert.strictEqual('estimatedTaskCount' in report, false)
     assert.match(report.note, /非账单/)
   } finally {
     rmSync(dir, { recursive: true, force: true })

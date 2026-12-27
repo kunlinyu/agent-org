@@ -76,7 +76,8 @@ test('空项目三个投影均为空', () => {
     assert.strictEqual(p.requests.oldestWaitMs, undefined)
     assert.strictEqual(p.business.taskCount, 0)
     assert.deepStrictEqual(p.business.statusCounts, {})
-    assert.strictEqual(p.cost.estimatedMinutes, 0)
+    assert.strictEqual(p.cost.totalTokens, 0)
+    assert.deepStrictEqual(p.cost.groups, { agent: [], model: [], task: [] })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -178,7 +179,7 @@ test('业务态：任务状态分布 + spec 状态 + 汇报数', () => {
   }
 })
 
-test('成本投影：求和工时并标注非账单', () => {
+test('成本投影：文件派生空 token 投影，不再按工时估算', () => {
   const dir = makeProject()
   try {
     const store = new TaskStore(dir)
@@ -186,10 +187,11 @@ test('成本投影：求和工时并标注非账单', () => {
     writeTask(store, { taskId: 'task-2', estimateMinutes: 60 })
     writeTask(store, { taskId: 'task-3' }) // 无估算，不计入
     const c = computeCost(dir)
-    assert.strictEqual(c.estimatedMinutes, 90)
-    assert.strictEqual(c.estimatedHours, 1.5)
-    assert.strictEqual(c.estimatedTaskCount, 2)
-    assert.match(c.note, /非账单/)
+    assert.strictEqual(c.totalTokens, 0)
+    assert.strictEqual(c.tokenCost, 0)
+    assert.deepStrictEqual(c.groups, { agent: [], model: [], task: [] })
+    assert.strictEqual('estimatedMinutes' in c, false, '成本投影不再含工时估算')
+    assert.match(c.note, /非账单|空投影/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -235,7 +237,8 @@ test('computeProjections 汇总三个投影', () => {
     const p = computeProjections(dir, NOW)
     assert.strictEqual(p.requests.pending, 1)
     assert.strictEqual(p.business.taskCount, 1)
-    assert.strictEqual(p.cost.estimatedMinutes, 30)
+    assert.strictEqual(p.cost.totalTokens, 0)
+    assert.strictEqual(p.cost.groups.agent.length, 0)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -283,15 +286,16 @@ test('isWaiting 纯函数：blocking/不可逆/普通', () => {
   assert.strictEqual(isWaiting({ blocking: false, reversible: true }), false)
 })
 
-test('buildCost 纯函数：跳过非数字工时', () => {
+test('buildCost 纯函数：不再读取工时估算，返回空 token 投影', () => {
   const cost = buildCost([
     { taskId: 't1', estimateMinutes: 30 },
     { taskId: 't2', estimateMinutes: 60 },
     { taskId: 't3', estimateMinutes: '90' },
     { taskId: 't4' },
   ])
-  assert.strictEqual(cost.estimatedMinutes, 90)
-  assert.strictEqual(cost.estimatedTaskCount, 2)
+  assert.strictEqual(cost.totalTokens, 0)
+  assert.strictEqual(cost.tokenCost, 0)
+  assert.strictEqual('estimatedMinutes' in cost, false)
   assert.deepStrictEqual(cost.skipped, [])
 })
 

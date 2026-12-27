@@ -95,12 +95,47 @@ export interface BusinessProjection {
   skipped: string[]
 }
 
-/** 成本投影（orgCost）：Step 9 只做「估算」层（求和任务工时），计量/余额留 Step 11。 */
+/** 成本分组维度：按 agent / 按模型 / 按任务（PRD §5.2 + stage13 原型）。 */
+export type CostGroupDimension = 'agent' | 'model' | 'task'
+
+/** 成本分组明细行（纯 token 口径；tokenCost 为 prices.yml 参考价估算，非账单）。 */
+export interface CostGroupRow {
+  /** 分组键：agent → 槽位 id；model → 模型名；task → taskId（未关联为「未归类」）。 */
+  key: string
+  /** 展示名（与 key 相同）。 */
+  label: string
+  /** 按 agent 分组时展示该 agent 的模型；其它维度不需要。 */
+  model?: string
+  /** 未命中缓存的输入 token。 */
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  /** 四桶合计（与 CostProjection.totalTokens 同口径）。 */
+  totalTokens: number
+  /** 参考价估算（元，非账单）；行成本四舍五入到分。 */
+  tokenCost: number
+}
+
+/** 三种成本分组视图（全量，与 CostProjection.totalTokens 逐项对账）。 */
+export interface CostGroups {
+  agent: CostGroupRow[]
+  model: CostGroupRow[]
+  task: CostGroupRow[]
+}
+
+/** 成本投影（orgCost）：纯 token 计量 + 三种分组 + 余额（Step 49，已按 UI 设计去掉工时估算）。 */
 export interface CostProjection {
-  estimatedMinutes: number
-  estimatedHours: number
-  /** 有工时估算的任务数。 */
-  estimatedTaskCount: number
+  /** token 总用量（与 org_cost_report.totalTokens 一致）。 */
+  totalTokens: number
+  /** token 成本估算（元，与 org_cost_report.tokenCost 一致）。 */
+  tokenCost: number
+  currency: string
+  budget?: number
+  /** 预算余额（元）。 */
+  balance?: number
+  /** 分组视图：agent / model / task 可切换。 */
+  groups: CostGroups
   /** 标注非账单。 */
   note: string
   /** 无法解析的任务卡文件相对路径。 */

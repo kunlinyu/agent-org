@@ -6,9 +6,11 @@ import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { readLayoutText } from '../clock/index.js'
 import { getSyncedLayout } from '../clock/state.js'
+import { collectAgentTokenUsages, computeCostProjection } from '../cost/index.js'
 import {
   computeProjections,
   type BoardProjection,
+  type CostProjection,
   type InboxProjection,
 } from '../projections/index.js'
 import {
@@ -31,6 +33,8 @@ export interface PanelView {
   board: BoardProjection | null
   /** 收件箱投影（Step 46）：rows 全量 + recentClosed 最近 10 条已终结；行内带 events 时间线。 */
   inbox: InboxProjection
+  /** 成本投影（Step 49）：纯 token 计量 + agent/model/task 三种分组 + 余额。 */
+  cost: CostProjection | null
   /** ready=false 时的原因（例如 layout.yml 无效）。 */
   error?: string
 }
@@ -55,6 +59,7 @@ export function emptyPanelView(): PanelView {
       recentClosed: [],
       skipped: [],
     },
+    cost: null,
   }
 }
 
@@ -73,6 +78,8 @@ export async function buildPanelView(
   const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
   const projections = computeProjections(cwd)
   const inbox = projections.requests
+  const usages = collectAgentTokenUsages(adapters.tokenMeter, adapters.sessions, descendants)
+  const cost = computeCostProjection(cwd, usages)
   const loaded = loadLayout(cwd)
   const currentLayout = readLayoutText(cwd)
   const synced = getSyncedLayout()
@@ -91,6 +98,7 @@ export async function buildPanelView(
       ...(inbox.oldestWaitMs !== undefined ? { oldestWaitMs: inbox.oldestWaitMs } : {}),
       board: projections.board,
       inbox,
+      cost,
       error: loaded.error,
     }
   }
@@ -107,5 +115,6 @@ export async function buildPanelView(
     ...(inbox.oldestWaitMs !== undefined ? { oldestWaitMs: inbox.oldestWaitMs } : {}),
     board: projections.board,
     inbox,
+    cost,
   }
 }

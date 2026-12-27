@@ -59,5 +59,8 @@ export type {
   BoardTask,
   BoardReport,
   BoardProjection,
+  CostGroupDimension,
+  CostGroupRow,
+  CostGroups,
   Projections,
 } from './types.js'
