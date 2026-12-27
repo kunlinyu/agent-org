@@ -16,6 +16,12 @@ window.__ModuleLoader__.load({
       paused: 'var(--dsw-alias-state-warn-primary)',
       silenced: 'var(--dsw-alias-state-idle-primary)',
     };
+    const DISPLAY_LABEL = { running: '运行中', waiting: '等待老板', idle: '空闲' };
+    const DISPLAY_COLOR = {
+      running: 'var(--dsw-alias-state-success-primary)',
+      waiting: 'var(--dsw-alias-state-warn-primary)',
+      idle: 'var(--dsw-alias-state-idle-primary)',
+    };
     const TABS = ['编队/状态', '看板', '收件箱', '成本'];
     // 各 tab 占位内容（阶段十~十三逐个实现）。
     const TAB_CONTENT = {
@@ -88,6 +94,30 @@ window.__ModuleLoader__.load({
   font-size: var(--dsh-content-font-size-secondary, 13px);
   color: var(--dsw-alias-label-tertiary);
 }
+
+/* 目录树（编队/状态 tab） */
+.org-tree { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px 0; }
+.org-tree__banner {
+  margin: 0 12px 6px; padding: 6px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  color: var(--dsw-alias-label-secondary);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: 1.4;
+}
+.org-tree__row {
+  display: flex; align-items: center; gap: 6px;
+  height: 28px; padding-right: 12px;
+  cursor: pointer; user-select: none;
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  color: var(--dsw-alias-label-primary);
+}
+.org-tree__row:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.org-tree__arrow { width: 14px; flex: none; text-align: center; color: var(--dsw-alias-label-tertiary); }
+.org-tree__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.org-tree__slot { font-weight: 600; }
+.org-tree__role { color: var(--dsw-alias-label-secondary); }
+.org-tree__status { margin-left: auto; color: var(--dsw-alias-label-tertiary); }
 `;
 
     // 检测当前会话是否为 org 项目（workspace 下有 org/layout.yml）。
@@ -142,6 +172,15 @@ window.__ModuleLoader__.load({
       const [snapshot, setSnapshot] = React.useState(null);
       const [statsHover, setStatsHover] = React.useState(false);
       const [activeTab, setActiveTab] = React.useState(0);
+      // 目录树展开状态（默认展开到深度 1：只含 root）。
+      const [expanded, setExpanded] = React.useState(() => new Set(['lead']));
+      const toggleBranch = (slot) => {
+        setExpanded((prev) => {
+          const next = new Set(prev);
+          if (next.has(slot)) next.delete(slot); else next.add(slot);
+          return next;
+        });
+      };
 
       React.useEffect(() => {
         let alive = true;
@@ -165,6 +204,35 @@ window.__ModuleLoader__.load({
       const s = snapshot;
 
       const dot = (color) => h('span', { className: 'org-statusbar__dot', style: { background: color } });
+
+      // 递归渲染目录树节点（运行/等待老板/空闲三态由 useSessionStatus + waiting 标记拼出）。
+      const renderTree = (node, depth) => {
+        const children = node.children || [];
+        const hasChildren = children.length > 0;
+        const isExpanded = expanded.has(node.slot);
+        const running = statuses.get(node.sessionId)?.running === true;
+        const display = running ? 'running' : (node.waiting ? 'waiting' : 'idle');
+        const row = h('div', {
+          key: node.slot,
+          className: 'org-tree__row',
+          style: { paddingLeft: (8 + depth * 16) + 'px' },
+          onClick: () => { if (node.sessionId && uiWorkspaceRef) uiWorkspaceRef.openSession(node.sessionId); },
+        },
+          h('span', {
+            className: 'org-tree__arrow',
+            onClick: hasChildren ? ((e) => { e.stopPropagation(); toggleBranch(node.slot); }) : undefined,
+          }, hasChildren ? (isExpanded ? '▾' : '▸') : ''),
+          h('span', { className: 'org-tree__dot', style: { background: DISPLAY_COLOR[display] } }),
+          h('span', { className: 'org-tree__slot' }, node.slot),
+          h('span', { className: 'org-tree__role' }, '· ' + node.role),
+          h('span', { className: 'org-tree__status' }, DISPLAY_LABEL[display]),
+        );
+        const rows = [row];
+        if (hasChildren && isExpanded) {
+          for (const c of children) rows.push(...renderTree(c, depth + 1));
+        }
+        return rows;
+      };
 
       // 状态条三段（按 project / ready 分支）。
       let segLeft, segMid, segRight;
@@ -222,10 +290,23 @@ window.__ModuleLoader__.load({
           onClick: () => setActiveTab(i),
         }, label)),
       );
-      let contentText = TAB_CONTENT[TABS[activeTab]];
-      if (!s.project) contentText = '未检测到项目（无 org/layout.yml）';
-      else if (!s.ready) contentText = '等待状态快照…';
-      const content = h('div', { className: 'org-content' }, contentText);
+      let content;
+      if (!s.project) {
+        content = h('div', { className: 'org-content' }, '未检测到项目（无 org/layout.yml）');
+      } else if (!s.ready) {
+        content = h('div', { className: 'org-content' }, '等待状态快照…');
+      } else if (activeTab === 0) {
+        // 编队/状态：目录树 + 漂移/草案横幅。
+        const banners = [];
+        if (s.drifted) banners.push(h('div', { key: 'drift', className: 'org-tree__banner' }, '提示：编制已变更，尚未 apply（编制漂移）'));
+        if (s.hasProposal) banners.push(h('div', { key: 'proposal', className: 'org-tree__banner' }, '提示：有 1 份待确认编制草案'));
+        content = h('div', { className: 'org-tree' },
+          ...banners,
+          ...(s.tree ? renderTree(s.tree, 0) : []),
+        );
+      } else {
+        content = h('div', { className: 'org-content' }, TAB_CONTENT[TABS[activeTab]]);
+      }
 
       return h('div', { className: 'org-overview' },
         h('style', null, CSS),
@@ -241,13 +322,15 @@ window.__ModuleLoader__.load({
       return tab.title;
     }
 
-    // apply 时绑定 ctx.remote，供组件闭包读取（模块级 mutable 变量，factory 仅运行一次）。
+    // apply 时绑定 ctx.remote / ctx.uiWorkspace，供组件闭包读取（模块级 mutable 变量，factory 仅运行一次）。
     let remoteRef = null;
+    let uiWorkspaceRef = null;
 
     return {
-      inject: ['slots', 'sidebarRightTabs', 'remote', 'remote.workspaceFiles'],
+      inject: ['slots', 'sidebarRightTabs', 'remote', 'remote.workspaceFiles', 'uiWorkspace'],
       apply(ctx) {
         remoteRef = ctx.remote;
+        uiWorkspaceRef = ctx.uiWorkspace;
         ctx.effect(() => ctx.sidebarRightTabs.register({
           id: ORG_ID,
           kind: ORG_KIND,
