@@ -105,6 +105,8 @@
           onMerge: (requestIds, reason, answer) => callOrgAction('mergeRequests', { sessionId, requestIds, reason, answer }),
           onRefresh: () => setReloadSeq((n) => n + 1),
         });
+      } else if (activeTab === 3) {
+        content = h(CostTab, { cost: s.cost });
       } else {
         content = h('div', { className: 'org-content' }, TAB_CONTENT[TABS[activeTab]]);
       }

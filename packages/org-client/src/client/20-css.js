@@ -307,4 +307,75 @@
 .org-inbox__merge-title { margin-bottom: 3px; font-size: 11px; color: var(--dsw-alias-label-secondary); word-break: break-all; }
 .org-inbox__notice { flex: none; padding: 4px 10px; font-size: 11px; color: var(--dsw-alias-state-success-primary); }
 .org-inbox__error { flex: none; padding: 4px 10px; font-size: 11px; color: var(--dsw-alias-state-error-primary); word-break: break-word; }
+
+/* 成本（Step 50）：总览卡 + 三维度切换 + 排序 + 展开明细 */
+.org-cost {
+  flex: 1 1 auto; min-height: 0; overflow: auto;
+  padding: 8px 12px 16px; text-align: left;
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  color: var(--dsw-alias-label-primary);
+}
+.org-cost__card {
+  padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-base);
+}
+.org-cost__label { font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.org-cost__main { font-size: 28px; font-weight: 700; line-height: 1.3; }
+.org-cost__meta { margin-top: 2px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.org-cost__note { margin-top: 4px; font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.org-cost__alert {
+  margin: 8px 0 0; padding: 6px 8px;
+  border: 0.5px solid var(--dsw-alias-state-warn-primary);
+  border-radius: var(--dsw-radius-md);
+  color: var(--dsw-alias-state-warn-primary); font-size: 12px;
+}
+.org-cost__alert-title { font-weight: 600; }
+.org-cost__alert-path { word-break: break-all; }
+.org-cost__toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 4px 8px; margin: 8px 0 4px;
+}
+.org-cost__dims, .org-cost__sorts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.org-cost__sort-label { font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.org-cost__pill {
+  padding: 2px 7px; font: inherit; font-size: 12px; line-height: 1.4;
+  border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md);
+  background: transparent; color: var(--dsw-alias-label-primary); cursor: pointer;
+}
+.org-cost__pill:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.org-cost__pill--active {
+  background: var(--dsw-alias-label-primary);
+  border-color: var(--dsw-alias-label-primary);
+  color: var(--dsw-alias-bg-base);
+}
+.org-cost__table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.org-cost__table th {
+  padding: 4px 6px; text-align: left; font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+}
+.org-cost__table td {
+  padding: 4px 6px; vertical-align: top;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l4);
+}
+.org-cost__num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.org-cost__model { color: var(--dsw-alias-label-tertiary); word-break: break-word; }
+.org-cost__row:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.org-cost__row-toggle {
+  padding: 0; border: 0; background: none; color: inherit; font: inherit;
+  text-align: left; cursor: pointer; word-break: break-word;
+}
+.org-cost__detail-row td {
+  padding: 4px 6px 6px 16px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px; line-height: 1.5;
+}
+.org-cost__empty {
+  margin: 8px 0 0; padding: 20px 8px; text-align: center;
+  border: 0.5px dashed var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  color: var(--dsw-alias-label-tertiary); font-size: 12px;
+}
+.org-cost__hint { margin-top: 6px; font-size: 11px; line-height: 1.45; color: var(--dsw-alias-label-tertiary); }
 `;

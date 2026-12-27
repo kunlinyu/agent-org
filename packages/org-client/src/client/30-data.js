@@ -27,6 +27,7 @@
           oldestWait: oldestMs === null ? null : Math.max(0, Math.floor(oldestMs / 86400000)) + ' 天',
           board: view.board && typeof view.board === 'object' ? view.board : null,
           inbox: view.inbox && typeof view.inbox === 'object' ? view.inbox : null,
+          cost: view.cost && typeof view.cost === 'object' ? view.cost : null,
         };
       } catch (err) {
         void err;
