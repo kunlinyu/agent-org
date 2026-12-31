@@ -2,7 +2,7 @@
 // 用真实 RequestStore 落临时目录 + mock RequestContext，不依赖 DSH 宿主。
 import { test } from 'node:test'
 import assert from 'node:assert'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { RequestStore } from '../../packages/org-core/dist/requests/store.js'
@@ -13,6 +13,7 @@ import {
   cancelRequest,
   toToolResult,
 } from '../../packages/org-core/dist/requests/service.js'
+import { registerRequestTools } from '../../packages/org-core/dist/requests/tools.js'
 
 function makeProject() {
   return mkdtempSync(join(tmpdir(), 'org-requests-'))
@@ -261,4 +262,24 @@ test('空回答归一化为「知道了」（投递型 ack，options 空）', as
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('AO-008：org_request_user 说明与 PRD 规则要求给足选项并说明取舍', () => {
+  const defs = []
+  registerRequestTools({
+    hooks: { registerTool: (def) => { defs.push(def); return () => {} } },
+  })
+  const def = defs.find((d) => d.name === 'org_request_user')
+  assert.ok(def, '应注册 org_request_user')
+  assert.match(def.description, /4-8/, '说明应给出选项数量建议')
+  assert.match(def.description, /cost or impact/i, '说明应要求每个选项写清代价/影响')
+  assert.match(def.description, /say why/i, '说明应要求推荐时说明理由')
+
+  const prd = readFileSync(
+    new URL('../../packages/org-core/templates/team-repo/rules/roles/prd.md', import.meta.url),
+    'utf8',
+  )
+  assert.ok(prd.includes('4–8'), 'PRD 规则应给出选项数量建议')
+  assert.ok(prd.includes('代价/影响'), 'PRD 规则应要求写清代价/影响')
+  assert.ok(prd.includes('推荐理由'), 'PRD 规则应要求说明推荐理由')
 })

@@ -51,7 +51,11 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
       'Unified delivery to the boss (org inbox): raise a decision request OR deliver a notice the boss must see ' +
       '(report summary, cost, audit). One request asks exactly one question; leave options empty for a pure notice ' +
       '(the boss acknowledges with an empty answer = "知道了" or asks a follow-up). ' +
-      'Non-reversible requests are forced blocking.',
+      'Non-reversible requests are forced blocking. ' +
+      'Option quality for a decision request: for a simple choice give enough directly selectable options ' +
+      '(typically 4-8), covering the realistic routes (recommended / conservative / do-not-do or defer), ' +
+      'without padding; each option must state in one sentence what choosing it means and its cost or impact — ' +
+      'no bare labels; when you recommend an option, say why (in its option text or the summary).',
     parameters: {
       type: 'object',
       additionalProperties: false,
