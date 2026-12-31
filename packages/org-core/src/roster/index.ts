@@ -9,8 +9,10 @@ export {
   topoSorted,
   slotPath,
   validateLayout,
+  modelRoleKey,
+  modelOptionsForRole,
 } from './layout.js'
-export type { Slot, Layout } from './layout.js'
+export type { Slot, Layout, RoleModelConfig } from './layout.js'
 export { loadLayout } from './loadLayout.js'
 export type { LoadLayoutResult } from './loadLayout.js'
 export { buildRosterTree } from './tree.js'

@@ -100,7 +100,9 @@ function definitionProposeRoster(adapters: Adapters): LocalToolDefinition {
 function definitionStatus(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_status',
-    description: 'Read-only global status: subagent tree and task-card statistics. Never writes events.',
+    description:
+      'Read-only global status: subagent tree (with effective model and reasoningEffort), ' +
+      'role model table, and task-card statistics. Never writes events.',
     parameters: EMPTY_PARAMS,
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(_args, exec) {

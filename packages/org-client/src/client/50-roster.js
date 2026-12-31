@@ -31,6 +31,9 @@
           h('span', { className: 'org-tree__dot', style: { background: DISPLAY_COLOR[display] } }),
           h('span', { className: 'org-tree__slot' }, node.slot),
           h('span', { className: 'org-tree__role' }, '· ' + node.role),
+          node.model
+            ? h('span', { className: 'org-tree__model' }, node.model + ' · ' + node.reasoningEffort)
+            : null,
           h('span', { className: 'org-tree__status' }, DISPLAY_LABEL[display]),
         );
         const rows = [row];

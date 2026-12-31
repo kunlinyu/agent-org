@@ -28,6 +28,27 @@ export const ROLE_TIER: Readonly<Record<string, Tier>> = {
   discussion: 'pro',
 }
 
+/** 推理强度取值（DSH llm-deepseek 适配器定义：off | low | high | max）。 */
+export type ReasoningEffort = 'off' | 'low' | 'high' | 'max'
+
+export const REASONING_EFFORTS: readonly ReasoningEffort[] = ['off', 'low', 'high', 'max']
+
+/** 角色（槽位 id）→ 默认推理强度（实现方案 §10.1 分派表）。执行者统一归 'exec'。 */
+export const ROLE_EFFORT: Readonly<Record<string, ReasoningEffort>> = {
+  hrd: 'low',
+  rd: 'high',
+  pm: 'high',
+  prd: 'high',
+  arch: 'high',
+  exec: 'high',
+  verify: 'high',
+  tester: 'low',
+  compliance: 'high',
+  hr: 'low',
+  intern: 'low',
+  discussion: 'high',
+}
+
 /** 槽位 id → 默认档位（执行者 exec-xxx 归一为 exec；未知回退 flash）。 */
 export function tierOf(slotId: string): Tier {
   if (slotId.startsWith('exec-')) return ROLE_TIER.exec
@@ -51,4 +72,36 @@ export function checkUpgrade(base: Tier, requested: Tier): string | undefined {
     return `模型档不得下调：默认 ${base}，请求 ${requested}（上提仅可上调）`
   }
   return undefined
+}
+
+/** 槽位 id → 默认推理强度（执行者 exec-xxx 归一为 exec；未知回退 high）。 */
+export function effortOf(slotId: string): ReasoningEffort {
+  if (slotId.startsWith('exec-')) return ROLE_EFFORT.exec
+  return ROLE_EFFORT[slotId] ?? 'high'
+}
+
+/** 解析推理强度字符串；非法回退 undefined。 */
+export function parseReasoningEffort(value: unknown): ReasoningEffort | undefined {
+  return typeof value === 'string' && (REASONING_EFFORTS as readonly string[]).includes(value)
+    ? (value as ReasoningEffort)
+    : undefined
+}
+
+export interface ModelOptions {
+  readonly model: string
+  readonly reasoningEffort: ReasoningEffort
+}
+
+/**
+ * 角色生效的模型配置：layout.models 的覆盖优先，否则回退角色默认
+ * （tierOf → modelOf + effortOf）。用于 spawn 传参、状态查询与面板展示。
+ */
+export function modelOptionsOf(
+  slotId: string,
+  override?: { readonly model?: string; readonly reasoningEffort?: ReasoningEffort },
+): ModelOptions {
+  return {
+    model: override?.model !== undefined && override.model.trim() !== '' ? override.model : modelOf(tierOf(slotId)),
+    reasoningEffort: override?.reasoningEffort ?? effortOf(slotId),
+  }
 }

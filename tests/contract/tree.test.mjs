@@ -40,6 +40,12 @@ test('编队树：root=lead·HRD + 常驻槽位层级 + 角色名 + sessionId', 
   assert.strictEqual(rd.children[0].slot, 'arch')
   assert.strictEqual(rd.children[0].role, '架构师')
   assert.strictEqual(flat(tree).length, 4) // lead + rd + pm + arch
+  assert.strictEqual(tree.model, 'deepseek-flash')
+  assert.strictEqual(tree.reasoningEffort, 'low')
+  assert.strictEqual(rd.model, 'deepseek-v4-pro')
+  assert.strictEqual(rd.reasoningEffort, 'high')
+  assert.strictEqual(rd.children[0].model, 'deepseek-v4-pro')
+  assert.strictEqual(rd.children[0].reasoningEffort, 'high')
 })
 
 test('编队树：exec-* 动态执行者挂到父槽位（role=执行者）', () => {
@@ -54,6 +60,8 @@ test('编队树：exec-* 动态执行者挂到父槽位（role=执行者）', ()
   assert.strictEqual(exec.role, '执行者')
   assert.strictEqual(exec.depth, 2)
   assert.strictEqual(exec.sessionId, 's-exec')
+  assert.strictEqual(exec.model, 'deepseek-flash')
+  assert.strictEqual(exec.reasoningEffort, 'high')
 })
 
 test('编队树：未 spawn 的常驻槽位 sessionId 缺失', () => {

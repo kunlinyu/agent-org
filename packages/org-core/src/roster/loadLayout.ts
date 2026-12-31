@@ -3,7 +3,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import { DEFAULT_LAYOUT, validateLayout, type Layout, type Slot } from './layout.js'
+import { parseReasoningEffort, type ReasoningEffort } from '../model/tiers.js'
+import { DEFAULT_LAYOUT, validateLayout, type Layout, type RoleModelConfig, type Slot } from './layout.js'
 
 export type LoadLayoutResult = { ok: true; layout: Layout; source: 'file' | 'default' } | { ok: false; error: string }
 
@@ -37,7 +38,36 @@ function coerce(raw: unknown): { layout?: Layout; error?: string } {
     }
     slots.push({ id, role, parent, depth, resident })
   }
-  return { layout: { version: 1, slots } }
+
+  let models: Record<string, RoleModelConfig> | undefined
+  if (obj.models !== undefined) {
+    if (typeof obj.models !== 'object' || obj.models === null || Array.isArray(obj.models)) {
+      return { error: 'layout.yml models 必须是对象（roleId → { model, reasoningEffort }）' }
+    }
+    models = {}
+    for (const [roleId, rawCfg] of Object.entries(obj.models as Record<string, unknown>)) {
+      if (typeof rawCfg !== 'object' || rawCfg === null || Array.isArray(rawCfg)) {
+        return { error: `layout.yml models.${roleId} 必须是对象` }
+      }
+      const cfg = rawCfg as Record<string, unknown>
+      if (cfg.model !== undefined && typeof cfg.model !== 'string') {
+        return { error: `layout.yml models.${roleId}.model 必须是字符串` }
+      }
+      let reasoningEffort: ReasoningEffort | undefined
+      if (cfg.reasoningEffort !== undefined) {
+        reasoningEffort = parseReasoningEffort(cfg.reasoningEffort)
+        if (reasoningEffort === undefined) {
+          return { error: `layout.yml models.${roleId}.reasoningEffort 非法: ${String(cfg.reasoningEffort)}（可选 off|low|high|max）` }
+        }
+      }
+      models[roleId] = {
+        ...(cfg.model !== undefined ? { model: cfg.model as string } : {}),
+        ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
+      }
+    }
+  }
+
+  return { layout: { version: 1, slots, ...(models !== undefined ? { models } : {}) } }
 }
 
 /**

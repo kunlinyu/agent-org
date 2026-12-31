@@ -60,6 +60,7 @@ test('consult fork 顾问：provider=fork / delivery=parent / model=pro / parent
     assert.strictEqual(spec.provider, 'fork', 'provider=fork 继承父上下文')
     assert.strictEqual(spec.delivery, 'parent', 'delivery=parent 回填结论')
     assert.strictEqual(spec.agentOptions.model, 'deepseek-v4-pro', '顾问用 pro 档')
+    assert.strictEqual(spec.agentOptions.reasoningEffort, 'high', '顾问默认强度 high')
     assert.ok(spec.name.startsWith('advisor-'), '名字 advisor-<时间戳>')
     assert.strictEqual(spec.parent.id, 'session-root', 'parent=问题提出者（caller）')
     assert.strictEqual(spec.agentPreset, 'org-agent')

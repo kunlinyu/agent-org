@@ -5,9 +5,8 @@
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
 import { commitWorktree } from '../shared/index.js'
-import { modelOf, tierOf } from '../model/tiers.js'
 import { loadLayout } from './loadLayout.js'
-import { MAX_DEPTH, ROOT_SLOT, slotPath, type Slot } from './layout.js'
+import { MAX_DEPTH, ROOT_SLOT, slotPath, modelOptionsForRole, type Slot } from './layout.js'
 import { getRosterHandle, registerRosterHandle } from './handles.js'
 import { rolePrompt } from './ensureRoster.js'
 
@@ -83,7 +82,7 @@ export async function restartDecisionMaker(
       label: slot.id,
       name: freshName(slot.id),
       agentPreset: 'org-agent',
-      agentOptions: { model: modelOf(tierOf(slot.id)) },
+      agentOptions: modelOptionsForRole(layout, slot.id),
       maxDepth: MAX_DEPTH,
       parent,
       provider: 'spawn',

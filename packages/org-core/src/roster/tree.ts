@@ -1,7 +1,8 @@
 // roster/tree：编队树投影（阶段十 Step 38-39）。
 // 从 layout（层级 + 角色名）+ 活体 descendants（sessionId，含 exec-*）+ 投影（等待老板判定）派生嵌套树。
 // 只含「结构 + 文件派生的 waiting 标记」；活体 running/idle 由 client 用 useSessionStatus 读（不落这里）。
-import { ROOT_SLOT, type Layout } from './layout.js'
+import { ROOT_SLOT, modelOptionsForRole, type Layout } from './layout.js'
+import type { ReasoningEffort } from '../model/tiers.js'
 import type { DescendantEntry } from './ensureRoster.js'
 import type { Projections } from '../projections/index.js'
 
@@ -15,6 +16,9 @@ export interface TreeSlot {
   sessionId?: string
   /** 是否「等待老板」（文件派生：该槽位有 pending 请示 ∨ 该会话是 waitingUser 任务 currentAssignee）。 */
   waiting: boolean
+  /** 生效的模型 / 推理强度（layout.models 覆盖或代码默认）。 */
+  model: string
+  reasoningEffort: ReasoningEffort
   children: TreeSlot[]
 }
 
@@ -53,24 +57,30 @@ export function buildRosterTree(
   }
 
   const bySlot = new Map<string, TreeSlot>()
+  const rootModel = modelOptionsForRole(layout, 'hrd')
   const root: TreeSlot = {
     slot: ROOT_SLOT_NAME,
     role: ROOT_ROLE,
     depth: 0,
     sessionId: rootId,
     waiting: false,
+    model: rootModel.model,
+    reasoningEffort: rootModel.reasoningEffort,
     children: [],
   }
   bySlot.set(ROOT_SLOT_NAME, root)
 
   // 常驻槽位节点。
   for (const slot of layout.slots) {
+    const m = modelOptionsForRole(layout, slot.id)
     bySlot.set(slot.id, {
       slot: slot.id,
       role: slot.role,
       depth: slot.depth,
       sessionId: liveSession.get(slot.id),
       waiting: false,
+      model: m.model,
+      reasoningEffort: m.reasoningEffort,
       children: [],
     })
   }
@@ -84,6 +94,7 @@ export function buildRosterTree(
   }
 
   // exec-*（动态执行者，不在 layout）：按 path 挂到父槽位。
+  const execModel = modelOptionsForRole(layout, 'exec')
   for (const d of descendants) {
     const slot = d.path ? lastSegment(d.path) : d.id
     if (!slot.startsWith('exec-') || bySlot.has(slot)) continue
@@ -93,6 +104,8 @@ export function buildRosterTree(
       depth: d.depth,
       sessionId: d.id,
       waiting: false,
+      model: execModel.model,
+      reasoningEffort: execModel.reasoningEffort,
       children: [],
     }
     bySlot.set(slot, node)

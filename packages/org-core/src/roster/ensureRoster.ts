@@ -3,11 +3,10 @@
 
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
-import { Layout, Slot, MAX_DEPTH, ROOT_SLOT, topoSorted, slotPath, validateLayout } from './layout.js'
+import { Layout, Slot, MAX_DEPTH, ROOT_SLOT, topoSorted, slotPath, validateLayout, modelOptionsForRole } from './layout.js'
 import { registerRosterHandle } from './handles.js'
 import { COMMON_RULES, ROLE_DUTIES, identityPrompt } from './persona.js'
 import { composePrompt, readGlobal, readPathSlices, readRole, ruleDirs } from '../rules/index.js'
-import { modelOf, tierOf } from '../model/tiers.js'
 import { restoreRoster } from './restore.js'
 
 /** listDescendants 返回条目的最小形状（运行时为 DSH 的 SubagentDescendantListEntry）。 */
@@ -95,7 +94,7 @@ export async function ensureRoster(
       label: slot.id,
       name: slot.id,
       agentPreset: 'org-agent',
-      agentOptions: { model: modelOf(tierOf(slot.id)) },
+      agentOptions: modelOptionsForRole(layout, slot.id),
       maxDepth: MAX_DEPTH,
       parent,
       provider: 'spawn',

@@ -43,6 +43,7 @@ test('有 layout.yml 时按文件建树（source=file）', () => {
       r.layout.slots.map((s) => s.id),
       ['rd', 'arch'],
     )
+    assert.strictEqual(r.layout.models, undefined, '旧 layout 没有 models 时保持 undefined（回退默认）')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -124,6 +125,58 @@ test('语义校验失败（重名）→ ok:false', () => {
     const r = loadLayout(dir)
     assert.strictEqual(r.ok, false)
     assert.ok(r.error.includes('校验失败'), r.error)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('models 节：读入角色的 model / reasoningEffort 覆盖', () => {
+  const dir = makeProject(
+    [
+      'version: 1',
+      'slots:',
+      '  - id: rd',
+      '    role: 研发总监',
+      '    parent: hrd',
+      '    depth: 1',
+      '    resident: true',
+      'models:',
+      '  rd:',
+      '    model: custom-model',
+      '    reasoningEffort: max',
+      '  exec:',
+      '    reasoningEffort: low',
+    ].join('\n'),
+  )
+  try {
+    const r = loadLayout(dir)
+    assert.ok(r.ok, r.error)
+    assert.deepStrictEqual(r.layout.models.rd, { model: 'custom-model', reasoningEffort: 'max' })
+    assert.deepStrictEqual(r.layout.models.exec, { reasoningEffort: 'low' })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('models 节的非法推理强度 → ok:false', () => {
+  const dir = makeProject(
+    [
+      'version: 1',
+      'slots:',
+      '  - id: rd',
+      '    role: 研发总监',
+      '    parent: hrd',
+      '    depth: 1',
+      '    resident: true',
+      'models:',
+      '  rd:',
+      '    reasoningEffort: turbo',
+    ].join('\n'),
+  )
+  try {
+    const r = loadLayout(dir)
+    assert.strictEqual(r.ok, false)
+    assert.match(r.error, /reasoningEffort/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

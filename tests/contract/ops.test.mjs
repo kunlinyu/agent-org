@@ -177,6 +177,14 @@ test('status 只读返回树 + 任务统计，不写文件', async () => {
     assert.strictEqual(r.data.tree[0].status, 'idle', 'tree 节点应含 status')
     assert.strictEqual(r.data.tree[0].task, undefined, '无任务时不应有 task 关联')
     assert.ok(typeof r.data.taskStats === 'object', 'taskStats 应为对象')
+    const rdModel = r.data.models.find((m) => m.slot === 'rd')
+    assert.ok(rdModel, 'models 应含 rd')
+    assert.strictEqual(rdModel.model, 'deepseek-v4-pro')
+    assert.strictEqual(rdModel.reasoningEffort, 'high')
+    assert.ok(r.data.models.some((m) => m.slot === 'hrd'), 'models 应含 hrd')
+    assert.ok(r.data.models.some((m) => m.slot === 'exec'), 'models 应含 exec')
+    assert.strictEqual(r.data.tree.find((d) => d.path === 'rd').model, 'deepseek-v4-pro')
+    assert.strictEqual(r.data.tree.find((d) => d.path === 'rd').reasoningEffort, 'high')
     // 不写事件：除 layout.yml 外无新文件。
     assert.ok(!existsSync(join(dir, 'org', 'status.json')), 'status 不应写文件')
   } finally {

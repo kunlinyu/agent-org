@@ -3,7 +3,16 @@ import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import type { Adapters } from '../adapter/index.js'
 import type { CallerContext } from '../shared/index.js'
-import { ensureRoster, loadLayout, validateLayout, type DescendantEntry, type Layout, type Slot } from '../roster/index.js'
+import {
+  ensureRoster,
+  loadLayout,
+  modelOptionsForRole,
+  modelRoleKey,
+  validateLayout,
+  type DescendantEntry,
+  type Layout,
+  type Slot,
+} from '../roster/index.js'
 import { getRosterHandle } from '../roster/handles.js'
 import { scanTaskRecords } from '../projections/scan.js'
 import { markSyncedLayout, readLayoutText } from '../clock/index.js'
@@ -142,7 +151,14 @@ export async function proposeRoster(
 
   const removeSet = new Set(proposal.remove)
   const remaining = current.slots.filter((s) => !removeSet.has(s.id))
-  const newLayout: Layout = { version: 1, slots: [...remaining, ...proposal.add] }
+  const remainingModels = current.models === undefined
+    ? undefined
+    : Object.fromEntries(Object.entries(current.models).filter(([roleId]) => !removeSet.has(roleId)))
+  const newLayout: Layout = {
+    version: 1,
+    slots: [...remaining, ...proposal.add],
+    ...(remainingModels !== undefined ? { models: remainingModels } : {}),
+  }
   const errors = validateLayout(newLayout)
   if (errors.length > 0) {
     return { ok: false, error: `新编制校验失败: ${errors.join('; ')}` }
@@ -179,6 +195,8 @@ export async function status(ctx: OpsContext, adapters: SubagentAdapter): Promis
   const root = adapters.subagent.rootOf(ctx.callerAgent)
   const descendants = (await adapters.subagent.listDescendants(root.id)) as unknown as DescendantEntry[]
   const { records } = scanTaskRecords(ctx.cwd)
+  const loadedLayout = loadLayout(ctx.cwd)
+  const layout = loadedLayout.ok ? loadedLayout.layout : undefined
 
   // 当前执行者（assignees 最后一个）→ taskId 映射，支撑 AC-2「看到每个 agent 卡在哪条任务」。
   const taskByAgent = new Map<string, string>()
@@ -187,13 +205,45 @@ export async function status(ctx: OpsContext, adapters: SubagentAdapter): Promis
     if (a.length > 0) taskByAgent.set(a[a.length - 1], r.taskId)
   }
 
-  const tree = descendants.map((d) => ({
-    path: d.path,
-    id: d.id,
-    depth: d.depth,
-    status: adapters.agents.statusOf(d.id) ?? 'unknown',
-    ...(taskByAgent.has(d.id) ? { task: taskByAgent.get(d.id) } : {}),
-  }))
+  const tree = descendants.map((d) => {
+    const slotId = (d.path ?? '').split('/').pop() ?? d.id
+    const modelOptions = modelOptionsForRole(layout, slotId)
+    return {
+      path: d.path,
+      id: d.id,
+      depth: d.depth,
+      status: adapters.agents.statusOf(d.id) ?? 'unknown',
+      model: modelOptions.model,
+      reasoningEffort: modelOptions.reasoningEffort,
+      ...(taskByAgent.has(d.id) ? { task: taskByAgent.get(d.id) } : {}),
+    }
+  })
+
+  // 角色模型 / 推理强度统一视图：常驻槽位 + 非槽位角色（hrd / exec / discussion / intern）。
+  const modelRows: Array<{
+    slot: string
+    role: string
+    model: string
+    reasoningEffort: string
+    source: 'layout' | 'default'
+  }> = []
+  const pushModelRow = (slotId: string, role: string): void => {
+    const key = modelRoleKey(slotId)
+    const override = layout?.models?.[key]
+    const options = modelOptionsForRole(layout, slotId)
+    modelRows.push({
+      slot: key === 'exec' ? 'exec' : slotId,
+      role,
+      model: options.model,
+      reasoningEffort: options.reasoningEffort,
+      source: override === undefined ? 'default' : 'layout',
+    })
+  }
+  if (layout) for (const slot of layout.slots) pushModelRow(slot.id, slot.role)
+  pushModelRow('hrd', 'HRD')
+  pushModelRow('exec', '执行者')
+  pushModelRow('discussion', '深谈顾问')
+  pushModelRow('intern', '实习生')
 
   const statusCounts: Record<string, number> = {}
   for (const r of records) {
@@ -205,6 +255,7 @@ export async function status(ctx: OpsContext, adapters: SubagentAdapter): Promis
     data: {
       tree,
       taskStats: statusCounts,
+      models: modelRows,
     },
   }
 }

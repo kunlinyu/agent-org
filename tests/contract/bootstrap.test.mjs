@@ -53,7 +53,15 @@ test('全新项目（都 null）：展开模板 + 建树 8 角色 + org 骨架',
     assert.match(r.message, /已建树 8 个角色/, r.message)
     // 项目模板展开。
     assert.ok(existsSync(join(dir, 'docs', 'prd.md')), '项目 docs/prd.md 应展开')
+    assert.ok(existsSync(join(dir, 'docs', 'devops.md')), '项目 docs/devops.md 应展开')
     assert.ok(existsSync(join(dir, 'rules', 'global.md')), '项目 rules/global.md 应展开')
+    const prdText = readFileSync(join(dir, 'docs', 'prd.md'), 'utf8')
+    for (const section of ['约束', '成功标准', '非功能需求', '术语表', '项目元信息']) {
+      assert.ok(prdText.includes(section), 'prd.md 模板应含栏目：' + section)
+    }
+    const layoutText = readFileSync(join(dir, 'org', 'layout.yml'), 'utf8')
+    assert.match(layoutText, /models:/, 'layout.yml 应含 models 配置')
+    assert.match(layoutText, /reasoningEffort:/, 'layout.yml 应含 reasoningEffort')
     // 团队规范模板展开（roles seed + baselines + prices）。
     assert.ok(existsSync(join(dir, TEAM_REPO_DIR, 'rules', 'roles', 'rd.md')), 'roles seed rd.md 应落本地')
     assert.ok(existsSync(join(dir, TEAM_REPO_DIR, 'rules', 'roles', 'tester.md')), 'roles seed tester.md 应落本地')

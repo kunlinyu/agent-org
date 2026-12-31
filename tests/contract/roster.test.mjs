@@ -46,6 +46,32 @@ test('空树 spawn 全部 8 个常驻角色，且指定 org-agent preset', async
     assert.strictEqual(a.spawnLog.length, 8)
     assert.strictEqual(a.spawnLog[0].name, 'rd', '拓扑序：depth 1 先于 depth 2')
     assert.ok(a.spawnLog.every((s) => s.agentPreset === 'org-agent'))
+    assert.deepStrictEqual(
+      a.spawnLog.find((s) => s.name === 'rd').agentOptions,
+      { model: 'deepseek-v4-pro', reasoningEffort: 'high' },
+      'rd 默认 v4-pro / high',
+    )
+    assert.strictEqual(a.spawnLog.find((s) => s.name === 'tester').agentOptions.reasoningEffort, 'low', 'tester 默认强度 low')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('layout.models 覆盖生效：spawn 按覆盖后的 model / reasoningEffort 传参', async () => {
+  const dir = makeDir()
+  try {
+    const a = makeAdapter()
+    const layout = {
+      ...DEFAULT_LAYOUT,
+      models: {
+        ...DEFAULT_LAYOUT.models,
+        rd: { model: 'custom-model', reasoningEffort: 'max' },
+      },
+    }
+    const r = await ensureRoster(a, ROOT, layout, dir)
+    assert.deepStrictEqual(r.errors, [])
+    const rd = a.spawnLog.find((s) => s.name === 'rd')
+    assert.deepStrictEqual(rd.agentOptions, { model: 'custom-model', reasoningEffort: 'max' })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

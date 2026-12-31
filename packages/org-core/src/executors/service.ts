@@ -9,6 +9,8 @@ import { ensureSlot } from '../slots/index.js'
 import { COMMON_RULES, EXECUTOR_FLOW, executorIdentityPrompt } from '../roster/persona.js'
 import { composePrompt, readGlobal, readPathSlices, ruleDirs } from '../rules/index.js'
 import { checkUpgrade, modelOf, parseTier, tierOf, type Tier } from '../model/tiers.js'
+import { loadLayout } from '../roster/loadLayout.js'
+import { modelOptionsForRole } from '../roster/layout.js'
 import type { SpecEvent, SpecRecord, TaskRecord } from '../tasks/types.js'
 import type { ReleaseExecutorArgs, ReviewSpecArgs, ServiceResult, SpawnExecutorArgs, SubmitSpecArgs } from './types.js'
 import { coldResume } from '../roster/restore.js'
@@ -89,6 +91,9 @@ export async function spawnExecutor(
     if (upgradeError !== undefined) return { ok: false, error: upgradeError }
     tier = requested
   }
+  // layout.models.exec 给出默认 model / reasoningEffort；显式 model 档位上提时仍用档位映射的 model。
+  const loadedLayout = loadLayout(ctx.cwd)
+  const execModel = modelOptionsForRole(loadedLayout.ok ? loadedLayout.layout : undefined, 'exec')
 
   const prompt = executorPrompt(ctx.cwd)
 
@@ -100,7 +105,9 @@ export async function spawnExecutor(
     name,
     cwd: slotCwd,
     agentPreset: 'org-agent',
-    agentOptions: { model: modelOf(tier) },
+    agentOptions: args?.model !== undefined
+      ? { model: modelOf(tier), reasoningEffort: execModel.reasoningEffort }
+      : execModel,
     maxDepth: 3,
     parent,
     provider: 'spawn',

@@ -85,6 +85,7 @@
 .org-tree__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .org-tree__slot { font-weight: 600; }
 .org-tree__role { color: var(--dsw-alias-label-secondary); }
+.org-tree__model { color: var(--dsw-alias-label-tertiary); font-size: 11px; }
 .org-tree__status { margin-left: auto; color: var(--dsw-alias-label-tertiary); }
 
 /* 看板（Step 44）：三层 + 筛选排序 + 点击展开详情 */

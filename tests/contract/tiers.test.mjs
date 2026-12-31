@@ -1,7 +1,15 @@
 // model/tiers 单元测试：角色→档位 + 档位→model + 上提校验。
 import { test } from 'node:test'
 import assert from 'node:assert'
-import { checkUpgrade, modelOf, parseTier, tierOf } from '../../packages/org-core/dist/model/tiers.js'
+import {
+  checkUpgrade,
+  effortOf,
+  modelOf,
+  modelOptionsOf,
+  parseReasoningEffort,
+  parseTier,
+  tierOf,
+} from '../../packages/org-core/dist/model/tiers.js'
 
 test('tierOf：角色→默认档位（§10.1）', () => {
   assert.strictEqual(tierOf('rd'), 'pro')
@@ -35,4 +43,23 @@ test('checkUpgrade：上提允许、下调拒绝', () => {
   assert.strictEqual(checkUpgrade('pro', 'max'), undefined, 'pro→max 上提允许')
   const down = checkUpgrade('pro', 'flash')
   assert.ok(down !== undefined && down.includes('不得下调'), 'pro→flash 下调拒绝')
+})
+
+test('effortOf：角色→默认推理强度（§10.1）；exec-* 归一 exec', () => {
+  assert.strictEqual(effortOf('rd'), 'high')
+  assert.strictEqual(effortOf('tester'), 'low')
+  assert.strictEqual(effortOf('hrd'), 'low')
+  assert.strictEqual(effortOf('discussion'), 'high')
+  assert.strictEqual(effortOf('exec-abc123'), 'high')
+})
+
+test('parseReasoningEffort / modelOptionsOf：合法值 + 覆盖优先', () => {
+  assert.strictEqual(parseReasoningEffort('max'), 'max')
+  assert.strictEqual(parseReasoningEffort('ultra'), undefined)
+  assert.strictEqual(parseReasoningEffort(123), undefined)
+  assert.deepStrictEqual(modelOptionsOf('rd'), { model: 'deepseek-v4-pro', reasoningEffort: 'high' })
+  assert.deepStrictEqual(
+    modelOptionsOf('rd', { model: 'x-model', reasoningEffort: 'max' }),
+    { model: 'x-model', reasoningEffort: 'max' },
+  )
 })

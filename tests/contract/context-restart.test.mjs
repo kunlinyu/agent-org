@@ -90,6 +90,8 @@ test('restartDecisionMaker：新实例不 fork、label=原槽位、先 spawn 后
     assert.ok(spec.name.startsWith('rd-r') && spec.name.length <= 32)
     assert.strictEqual(spec.parent.id, 'root')
     assert.strictEqual(spec.provider, 'spawn')
+    assert.strictEqual(spec.agentOptions.model, 'deepseek-v4-pro')
+    assert.strictEqual(spec.agentOptions.reasoningEffort, 'high')
     assert.strictEqual(spec.childId, undefined, '新会话，不 fork、不 cold-resume 旧上下文')
     assert.match(spec.prompt[0].text, /上下文重启/)
     assert.match(spec.prompt[0].text, /org_todo/)

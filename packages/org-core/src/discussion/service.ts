@@ -5,7 +5,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Adapters } from '../adapter/index.js'
 import { generateId, requireString, type CallerContext } from '../shared/index.js'
-import { modelOf } from '../model/tiers.js'
+import { loadLayout } from '../roster/loadLayout.js'
+import { modelOptionsForRole } from '../roster/layout.js'
 import type { ConsultArgs, ServiceResult } from './types.js'
 
 /** 顾问 agent 名前缀（CON-3：小写字母/数字/连字符，不支持中文）。 */
@@ -56,12 +57,14 @@ export async function consult(ctx: CallerContext, adapters: Adapters, args: Cons
   const topic = requireString(args?.topic, 'topic')
   const name = generateId(ADVISOR_PREFIX, new Date(ctx.now())).toLowerCase()
   const prompt = buildAdvisorPrompt(ctx.cwd, topic)
+  const loaded = loadLayout(ctx.cwd)
+  const modelOptions = modelOptionsForRole(loaded.ok ? loaded.layout : undefined, 'discussion')
   const handle = await adapters.subagent.startActivation({
     prompt: [{ type: 'text', text: prompt }],
     label: 'advisor',
     name,
     agentPreset: 'org-agent',
-    agentOptions: { model: modelOf('pro') },
+    agentOptions: modelOptions,
     maxDepth: 3,
     parent: ctx.callerAgent,
     provider: 'fork', // fork：继承父（问题提出者）上下文。
