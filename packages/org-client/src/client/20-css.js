@@ -283,6 +283,12 @@
   color: var(--dsw-alias-bg-base);
 }
 .org-inbox__option-rec { font-size: 11px; }
+.org-inbox__option--selected {
+  border-color: var(--dsw-alias-brand-primary);
+  box-shadow: inset 2px 0 0 var(--dsw-alias-brand-primary);
+  font-weight: 600;
+}
+.org-inbox__option-picked { font-size: 11px; }
 .org-inbox__option:disabled, .org-inbox__btn:disabled { opacity: 0.5; cursor: default; }
 .org-inbox__input {
   width: 100%; box-sizing: border-box; resize: vertical;

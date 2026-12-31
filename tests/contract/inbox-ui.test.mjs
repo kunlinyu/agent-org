@@ -28,6 +28,46 @@ function loadInboxUi(hookOverrides = {}) {
   )(h, React, boardTime, null)
 }
 
+// 可交互的小渲染器：useState 的值在多次 render 之间保留，用来验证「选择 → 再提交」。
+function mountInboxUi(props) {
+  const values = []
+  let cursor = 0
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    useState: (initial) => {
+      const i = cursor++
+      if (!(i in values)) values[i] = typeof initial === 'function' ? initial() : initial
+      return [values[i], (next) => { values[i] = typeof next === 'function' ? next(values[i]) : next }]
+    },
+    useEffect: () => {},
+  }
+  const h = React.createElement
+  const boardTime = (value) => String(value || '')
+  const api = new Function('h', 'React', 'boardTime', 'uiWorkspaceRef',
+    SOURCE + '\nreturn { InboxTab, inboxWaitLabel, inboxEventLine };',
+  )(h, React, boardTime, null)
+  const render = () => {
+    cursor = 0
+    return api.InboxTab(props)
+  }
+  return { render }
+}
+
+function findAllNodes(node, predicate, out = []) {
+  if (node == null || typeof node !== 'object') return out
+  if (Array.isArray(node)) {
+    for (const child of node) findAllNodes(child, predicate, out)
+    return out
+  }
+  if (predicate(node)) out.push(node)
+  if (node.children) findAllNodes(node.children, predicate, out)
+  return out
+}
+
+function findButton(root, label) {
+  return findAllNodes(root, (n) => n.type === 'button' && textOf(n).trim() === label)[0] || null
+}
+
 function textOf(node) {
   if (node == null || node === false || node === true) return ''
   if (typeof node === 'string' || typeof node === 'number') return String(node)
@@ -106,7 +146,7 @@ test('Step 47：收件箱默认只列 pending，显示邮箱三段、未读/等�
     '待办 2', '全部 3', '已终结 1',
     'rd', '生产主干可否强推', '3 天', 'pm', '里程碑是否顺延', '阻塞',
     '生产主干可否强推', '可逆', '允许强推', '先走 feature 分支', '建议',
-    'events 时间线', '待回复', '选择一个选项', '深谈',
+    'events 时间线', '待回复', '点击选项只选中', '深谈',
   ]) {
     assert.ok(text.includes(need), '默认视图缺少：' + need)
   }
@@ -165,4 +205,51 @@ test('readPanel 必须透传 inbox 投影（回归：漏映射导致收件箱空
   const view = await api.readPanel(connection, 'sid', new AbortController().signal)
   assert.deepStrictEqual(view.inbox, inbox)
   assert.strictEqual(view.pending, 1)
+})
+
+test('AO-007：点击选项只选中不提交，再点「提交」才提交', async () => {
+  const calls = []
+  const mount = mountInboxUi({
+    inbox: sampleInbox(),
+    sessionId: 'session-root',
+    onAnswer: async (requestId, answer) => { calls.push([requestId, answer]); return { ok: true } },
+  })
+  let tree = mount.render()
+  assert.strictEqual(findButton(tree, '提交').props.disabled, true, '未选择也未输入时提交应禁用')
+  const option = findButton(tree, '允许强推')
+  assert.ok(option, '应渲染选项按钮')
+  option.props.onClick()
+  assert.strictEqual(calls.length, 0, '点击选项不应立即提交')
+
+  tree = mount.render()
+  const selected = findAllNodes(tree, (n) => n.type === 'button'
+    && String(n.props.className || '').includes('org-inbox__option--selected'))
+  assert.strictEqual(selected.length, 1)
+  assert.ok(textOf(selected[0]).includes('允许强推'))
+  assert.strictEqual(selected[0].props['aria-pressed'], true)
+  const submit = findButton(tree, '提交')
+  assert.strictEqual(submit.props.disabled, false, '选中选项后提交应可用')
+  await submit.props.onClick()
+  assert.deepStrictEqual(calls, [['req-a', '允许强推']])
+})
+
+test('AO-007：输入自定义回复会清掉选项选中，仍需点「提交」', async () => {
+  const calls = []
+  const mount = mountInboxUi({
+    inbox: sampleInbox(),
+    sessionId: 'session-root',
+    onAnswer: async (requestId, answer) => { calls.push([requestId, answer]); return { ok: true } },
+  })
+  let tree = mount.render()
+  findButton(tree, '允许强推').props.onClick()
+  tree = mount.render()
+  const textarea = findAllNodes(tree, (n) => n.type === 'textarea')[0]
+  assert.ok(textarea, '应渲染自定义回复输入框')
+  textarea.props.onChange({ target: { value: '先补充一个追问' } })
+  tree = mount.render()
+  assert.strictEqual(findAllNodes(tree, (n) => n.type === 'button'
+    && String(n.props.className || '').includes('org-inbox__option--selected')).length, 0, '输入文字后应清除选中')
+  assert.strictEqual(calls.length, 0)
+  await findButton(tree, '提交').props.onClick()
+  assert.deepStrictEqual(calls, [['req-a', '先补充一个追问']])
 })

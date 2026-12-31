@@ -33,6 +33,7 @@
       const [talkOpen, setTalkOpen] = React.useState(false);
       const [talkTopic, setTalkTopic] = React.useState('');
       const [mergeReason, setMergeReason] = React.useState('');
+      const [choice, setChoice] = React.useState('');
 
       const newestFirst = (a, b) => b.createdAt.localeCompare(a.createdAt) || a.requestId.localeCompare(b.requestId);
       const pendingRows = (data.rows || []).filter((r) => r.pending).slice().sort(newestFirst);
@@ -47,6 +48,7 @@
         setTalkOpen(false);
         setTalkTopic('');
         setDraft('');
+        setChoice('');
         setError('');
         setNotice('');
       }, [selected ? selected.requestId : '']);
@@ -71,6 +73,7 @@
             return;
           }
           setDraft('');
+          setChoice('');
           setPicked((prev) => prev.filter((id) => id !== selected.requestId));
           setNotice('已提交');
           if (typeof onRefresh === 'function') onRefresh();
@@ -240,19 +243,25 @@
           h('span', { className: 'org-inbox__event-dot' }),
           h('span', null, inboxEventLine(ev)),
         ));
+        const chosen = (r.options || []).indexOf(choice) !== -1 ? choice : '';
         const optionButtons = (r.options || []).map((opt) => h('button', {
           key: opt,
           type: 'button',
-          className: 'org-inbox__option' + (r.recommendation === opt ? ' org-inbox__option--recommended' : ''),
+          className: 'org-inbox__option'
+            + (r.recommendation === opt ? ' org-inbox__option--recommended' : '')
+            + (chosen === opt ? ' org-inbox__option--selected' : ''),
+          'aria-pressed': chosen === opt,
           disabled: busy || !canAct,
-          onClick: () => submitAnswer(opt),
-        }, opt, r.recommendation === opt ? h('span', { className: 'org-inbox__option-rec' }, ' 建议') : null));
+          onClick: () => { setChoice(opt); setDraft(''); },
+        }, opt,
+        r.recommendation === opt ? h('span', { className: 'org-inbox__option-rec' }, ' 建议') : null,
+        chosen === opt ? h('span', { className: 'org-inbox__option-picked' }, ' · 已选') : null));
 
         const replyArea = r.pending
           ? h('div', { className: 'org-inbox__reply' },
               h('div', { className: 'org-inbox__hint' },
                 (r.options || []).length > 0
-                  ? '选择一个选项，或自定义回复（回答 / 追问）：'
+                  ? '点击选项只选中，选好后点「提交」；也可自定义回复（与选项二选一）：'
                   : '这是一个通知：可直接「知道了」，或自定义回复（回答 / 追问）：'),
               optionButtons.length > 0 ? h('div', { className: 'org-inbox__options' }, optionButtons) : null,
               h('textarea', {
@@ -261,14 +270,14 @@
                 value: draft,
                 disabled: busy,
                 placeholder: '回答或追问…',
-                onChange: (e) => setDraft(e.target.value),
+                onChange: (e) => { setDraft(e.target.value); setChoice(''); },
               }),
               h('div', { className: 'org-inbox__reply-actions' },
                 h('button', {
                   type: 'button',
                   className: 'org-inbox__btn org-inbox__btn--primary',
-                  disabled: busy || !canAct || (!draft.trim() && (r.options || []).length > 0),
-                  onClick: () => submitAnswer(draft),
+                  disabled: busy || !canAct || (!chosen && !draft.trim() && (r.options || []).length > 0),
+                  onClick: () => submitAnswer(chosen || draft),
                 }, busy ? '提交中…' : '提交'),
                 (r.options || []).length === 0
                   ? h('button', {
