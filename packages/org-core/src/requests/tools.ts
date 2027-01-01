@@ -60,7 +60,11 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
       'Option quality for a decision request: for a simple choice give enough directly selectable options ' +
       '(typically 4-8), covering the realistic routes (recommended / conservative / do-not-do or defer), ' +
       'without padding; each option must state in one sentence what choosing it means and its cost or impact — ' +
-      'no bare labels; when you recommend an option, say why (in its option text or the summary).',
+      'no bare labels; when you recommend an option, say why (in its option text or the summary). ' +
+      'Classify the ask with form before submitting: form="simple" (default) for a direct question; ' +
+      'form="complex" for an open-ended discussion that needs back-and-forth — keep summary to the overall theme, ' +
+      'put the background in detail, and let the inbox show a prominent "先深谈（推荐）" option that opens 深谈. ' +
+      'Do not force a quick vote on a complex topic.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -73,6 +77,10 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
         responsibleSlot: {
           type: 'string',
           description: 'Slot that owns this question and receives the answer (e.g. "pm") when someone else submits on its behalf; defaults to your own slot.',
+        },
+        form: {
+          type: 'string',
+          description: 'simple = direct question with selectable options (default); complex = open-ended discussion that should start with 深谈 (summary = overall theme, detail = background).',
         },
         options: {
           type: 'array',

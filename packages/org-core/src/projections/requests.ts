@@ -60,6 +60,7 @@ export function buildInboxRow(record: RequestRecord, nowMs: number): InboxRow {
     responsibleSlot: record.responsibleSlot ?? record.originSlot,
     summary: record.summary,
     ...(record.detail !== undefined ? { detail: record.detail } : {}),
+    form: record.form ?? 'simple',
     status: record.status,
     ...(record.taskId !== undefined ? { taskId: record.taskId } : {}),
     options: record.options ?? [],

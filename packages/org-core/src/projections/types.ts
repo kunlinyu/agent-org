@@ -16,6 +16,8 @@ export interface InboxRow {
   summary: string
   /** 完整背景 / 方案（AO-004）。 */
   detail?: string
+  /** 请示形式（AO-009）：simple / complex；缺省按 simple。 */
+  form: 'simple' | 'complex'
   status: RequestStatus
   taskId?: string
   options: string[]

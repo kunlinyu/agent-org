@@ -5,6 +5,9 @@
 /** 请示单状态机：pending → answered | canceled（两者都是终态）。 */
 export type RequestStatus = 'pending' | 'answered' | 'canceled'
 
+/** 请示形式（AO-009）：simple=直接选择题；complex=建议先深谈的复杂沟通。缺省按 simple。 */
+export type RequestForm = 'simple' | 'complex'
+
 /** 一条内嵌事件（对应实现方案 §6.1 的 org/request、org/answer、org/cancel）。 */
 export interface RequestEvent {
   readonly type: 'request' | 'answer' | 'cancel'
@@ -34,6 +37,8 @@ export interface RequestRecord {
   detail?: string
   /** 责任角色槽位（AO-005）：代发时与 originSlot 不同，答复唤醒它；缺省 = originSlot。 */
   responsibleSlot?: string
+  /** 请示形式（AO-009）：simple / complex；缺省按 simple。 */
+  form?: RequestForm
   options: string[]
   recommendation?: string
   reversible: boolean
@@ -55,6 +60,8 @@ export interface RequestUserArgs {
   detail?: string
   /** 责任角色槽位（代发时指定）；缺省 = 调用者自己的槽位。 */
   responsibleSlot?: string
+  /** 请示形式：simple（直接选择题）或 complex（复杂沟通，建议先深谈）；缺省 simple。 */
+  form?: RequestForm
   /** 供老板选择的选项（可空）。 */
   options?: string[]
   /** 建议（可空）。 */

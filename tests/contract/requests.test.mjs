@@ -323,3 +323,43 @@ test('AO-004/005：requestUser 落 detail 与 responsibleSlot（缺省 = originS
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('AO-009：requestUser 落 form（simple / complex），非法值拒绝', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const ctx = makeCtx({ cwd: dir })
+    const complex = await requestUser(ctx, store, {
+      summary: '先聊聊整体方向',
+      detail: '这个方向需要多轮讨论。',
+      form: 'complex',
+    })
+    assert.strictEqual(store.read(complex.requestId).form, 'complex')
+    const simple = await requestUser(ctx, store, { summary: '选 A 还是 B', form: 'simple' })
+    assert.strictEqual(store.read(simple.requestId).form, 'simple')
+    await assert.rejects(
+      () => requestUser(ctx, store, { summary: '坏形式', form: 'chat' }),
+      /form/,
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('AO-009：org_request_user 说明与 PRD 规则要求先判断 simple / complex', () => {
+  const defs = []
+  registerRequestTools({
+    hooks: { registerTool: (def) => { defs.push(def); return () => {} } },
+  })
+  const def = defs.find((d) => d.name === 'org_request_user')
+  assert.ok(def.parameters.properties.form, '应有 form 入参')
+  assert.match(def.description, /form="complex"/)
+  assert.match(def.description, /先深谈/)
+
+  const prd = readFileSync(
+    new URL('../../packages/org-core/templates/team-repo/rules/roles/prd.md', import.meta.url),
+    'utf8',
+  )
+  assert.ok(prd.includes('form: complex'), 'PRD 规则应说明复杂沟通用 complex')
+  assert.ok(prd.includes('先深谈（推荐）'), 'PRD 规则应提到深谈入口')
+})

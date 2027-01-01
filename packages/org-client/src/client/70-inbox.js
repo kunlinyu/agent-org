@@ -231,8 +231,10 @@
       let detailNode = h('div', { className: 'org-inbox__detail-empty' }, '选择一条请示查看详情');
       if (selected) {
         const r = selected;
+        const isComplex = r.form === 'complex';
         const chips = [
           h('span', { key: 'status', className: 'org-inbox__chip org-inbox__chip--solid' }, r.status),
+          isComplex ? h('span', { key: 'form', className: 'org-inbox__chip' }, '复杂沟通') : null,
           h('span', { key: 'rev', className: 'org-inbox__chip' }, r.reversible ? '可逆' : '不可逆'),
           r.blocking ? h('span', { key: 'block', className: 'org-inbox__chip' }, '阻塞') : null,
           typeof r.cost === 'number' && r.cost > 0
@@ -256,14 +258,27 @@
         }, opt,
         r.recommendation === opt ? h('span', { className: 'org-inbox__option-rec' }, ' 建议') : null,
         chosen === opt ? h('span', { className: 'org-inbox__option-picked' }, ' · 已选') : null));
+        const deepTalkOption = isComplex
+          ? h('button', {
+              key: '__deep-talk__',
+              type: 'button',
+              className: 'org-inbox__option org-inbox__option--recommended org-inbox__option--deep-talk',
+              disabled: busy || typeof onConsult !== 'function',
+              onClick: () => { setTalkTopic(r.summary); setTalkOpen(true); },
+            }, '先深谈（推荐）', h('span', { className: 'org-inbox__option-rec' }, ' 复杂沟通'))
+          : null;
 
         const replyArea = r.pending
           ? h('div', { className: 'org-inbox__reply' },
               h('div', { className: 'org-inbox__hint' },
-                (r.options || []).length > 0
-                  ? '点击选项只选中，选好后点「提交」；也可自定义回复（与选项二选一）：'
-                  : '这是一个通知：可直接「知道了」，或自定义回复（回答 / 追问）：'),
-              optionButtons.length > 0 ? h('div', { className: 'org-inbox__options' }, optionButtons) : null,
+                isComplex
+                  ? '这是复杂沟通：建议先点「先深谈」聊清楚主题，再回来提交；也可直接选择选项或自定义回复：'
+                  : (r.options || []).length > 0
+                    ? '点击选项只选中，选好后点「提交」；也可自定义回复（与选项二选一）：'
+                    : '这是一个通知：可直接「知道了」，或自定义回复（回答 / 追问）：'),
+              (optionButtons.length > 0 || deepTalkOption)
+                ? h('div', { className: 'org-inbox__options' }, deepTalkOption, optionButtons)
+                : null,
               h('textarea', {
                 className: 'org-inbox__input',
                 rows: 2,

@@ -36,6 +36,10 @@ export async function requestUser(
     throw new Error('responsibleSlot 必须是非空字符串')
   }
   const responsibleSlot = responsibleRaw === undefined ? ctx.callerSlot : responsibleRaw.trim()
+  const formRaw = args?.form
+  if (formRaw !== undefined && formRaw !== 'simple' && formRaw !== 'complex') {
+    throw new Error('form 必须是 simple / complex 之一')
+  }
   const options = args?.options ?? []
   if (!Array.isArray(options) || options.some((o) => typeof o !== 'string')) {
     throw new Error('options 必须是字符串数组')
@@ -71,6 +75,7 @@ export async function requestUser(
       responsibleSlot,
       summary,
       ...(detail !== undefined && detail !== '' ? { detail } : {}),
+      ...(formRaw !== undefined ? { form: formRaw } : {}),
       options,
       ...(recommendation !== undefined ? { recommendation } : {}),
       reversible,

@@ -273,3 +273,40 @@ test('AO-004/005：收件箱正文显示 detail 全文、代发标记与回复�
   assert.ok(text.includes('来源：hrd（代发）'), '应显示代发人')
   assert.ok(text.includes('回复将交给：pm'), '应显示回复将交给谁')
 })
+
+test('AO-009：复杂沟通显示「先深谈（推荐）」入口，点击进入深谈且不直接答复', async () => {
+  const consulted = []
+  const answered = []
+  const complexRow = inboxRow({
+    requestId: 'req-complex',
+    summary: '整体方向还比较模糊',
+    detail: '需要先讨论目标与取舍。',
+    form: 'complex',
+  })
+  const mount = mountInboxUi({
+    inbox: { rows: [complexRow], total: 1, pending: 1, waiting: 0, unread: 1, recentClosed: [], skipped: [] },
+    sessionId: 'session-root',
+    onAnswer: async (requestId, answer) => { answered.push([requestId, answer]); return { ok: true } },
+    onConsult: async (topic) => { consulted.push(topic); return { ok: true } },
+  })
+  let tree = mount.render()
+  assert.ok(textOf(tree).includes('复杂沟通'))
+  const deep = findAllNodes(tree, (n) => n.type === 'button' && textOf(n).includes('先深谈（推荐）'))[0]
+  assert.ok(deep, '复杂沟通应显示「先深谈（推荐）」选项')
+  deep.props.onClick()
+  assert.strictEqual(answered.length, 0, '点深谈入口不应提交答复')
+  tree = mount.render()
+  assert.ok(textOf(tree).includes('深谈主题'), '点击后应展开深谈面板')
+  const start = findAllNodes(tree, (n) => n.type === 'button' && textOf(n).includes('发起深谈（fork 顾问）'))[0]
+  assert.ok(start)
+  await start.props.onClick()
+  assert.deepStrictEqual(consulted, ['整体方向还比较模糊'], '默认深谈主题 = 请示 summary')
+  assert.strictEqual(answered.length, 0)
+})
+
+test('AO-009：simple 请示不生成深谈推荐选项', () => {
+  const ui = loadInboxUi()
+  const text = textOf(ui.InboxTab({ inbox: sampleInbox(), sessionId: 'session-root' }))
+  assert.ok(!text.includes('先深谈（推荐）'))
+  assert.ok(text.includes('点击选项只选中'))
+})

@@ -226,14 +226,17 @@ test('AO-004/005：InboxRow 透传 detail 与 responsibleSlot；旧单回退 ori
       originSlot: 'hrd',
       originSessionId: 'session-hrd',
       responsibleSlot: 'pm',
+      form: 'complex',
     })
     writeRequest(store, 'req-legacy', {})
     const inbox = computeRequests(dir, '2026-12-27T12:00:00.000Z')
     const withDetail = inbox.rows.find((r) => r.requestId === 'req-detail')
     assert.strictEqual(withDetail.detail, '完整背景与方案\n第二段')
     assert.strictEqual(withDetail.responsibleSlot, 'pm')
+    assert.strictEqual(withDetail.form, 'complex', '透传 form（AO-009）')
     const legacy = inbox.rows.find((r) => r.requestId === 'req-legacy')
     assert.strictEqual(legacy.responsibleSlot, 'rd', '旧单无 responsibleSlot → 取 originSlot')
+    assert.strictEqual(legacy.form, 'simple', '旧单无 form → 按 simple')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
