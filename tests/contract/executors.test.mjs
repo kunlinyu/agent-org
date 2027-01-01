@@ -32,12 +32,15 @@ function makeCtx(overrides = {}) {
 function makeAdapters() {
   const disposed = []
   const fullAccess = []
+  const spawnedSpecs = []
   let n = 0
   return {
     disposed,
     fullAccess,
+    spawnedSpecs,
     subagent: {
       startActivation: async (spec) => {
+        spawnedSpecs.push(spec)
         n += 1
         const childId = `session-exec-${n}`
         return {
@@ -237,4 +240,38 @@ test('spawn 执行者后自动设为完全权限（Step 15 补）', async () => 
   const r = await spawnExecutor(rd, adapters, {})
   assert.strictEqual(r.ok, true)
   assert.deepStrictEqual(adapters.fullAccess, [r.executorId], 'spawn 后应把执行者设为完全权限')
+})
+
+test('AO-013：spawn 执行者默认按 layout.models.exec 传 model / reasoningEffort', async () => {
+  resetExecutorHandles()
+  const adapters = makeAdapters()
+  const r = await spawnExecutor(makeCtx({ cwd: 'x' }), adapters, {})
+  assert.strictEqual(r.ok, true)
+  assert.deepStrictEqual(adapters.spawnedSpecs[0].agentOptions, {
+    model: 'deepseek-flash',
+    reasoningEffort: 'high',
+  })
+})
+
+test('AO-013：org_spawn_executor 可上提 reasoningEffort；下调/非法值拒绝', async () => {
+  resetExecutorHandles()
+  const up = makeAdapters()
+  const ok = await spawnExecutor(makeCtx({ cwd: 'x' }), up, { reasoningEffort: 'max' })
+  assert.strictEqual(ok.ok, true)
+  assert.strictEqual(up.spawnedSpecs[0].agentOptions.reasoningEffort, 'max')
+  assert.strictEqual(up.spawnedSpecs[0].agentOptions.model, 'deepseek-flash')
+
+  resetExecutorHandles()
+  const down = makeAdapters()
+  const low = await spawnExecutor(makeCtx({ cwd: 'x' }), down, { reasoningEffort: 'low' })
+  assert.strictEqual(low.ok, false)
+  assert.match(low.error, /不得下调/)
+  assert.strictEqual(down.spawnedSpecs.length, 0)
+
+  resetExecutorHandles()
+  const invalid = makeAdapters()
+  const bad = await spawnExecutor(makeCtx({ cwd: 'x' }), invalid, { reasoningEffort: 'turbo' })
+  assert.strictEqual(bad.ok, false)
+  assert.match(bad.error, /reasoningEffort/)
+  assert.strictEqual(invalid.spawnedSpecs.length, 0)
 })

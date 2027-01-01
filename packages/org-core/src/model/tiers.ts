@@ -87,6 +87,16 @@ export function parseReasoningEffort(value: unknown): ReasoningEffort | undefine
     : undefined
 }
 
+const EFFORT_ORDER: Readonly<Record<ReasoningEffort, number>> = { off: 0, low: 1, high: 2, max: 3 }
+
+/** 推理强度上提校验：requested 不得低于 base（上提仅可上调、不可下调，MOD-2）。 */
+export function checkEffortUpgrade(base: ReasoningEffort, requested: ReasoningEffort): string | undefined {
+  if (EFFORT_ORDER[requested] < EFFORT_ORDER[base]) {
+    return `推理强度不得下调：默认 ${base}，请求 ${requested}（上提仅可上调）`
+  }
+  return undefined
+}
+
 export interface ModelOptions {
   readonly model: string
   readonly reasoningEffort: ReasoningEffort

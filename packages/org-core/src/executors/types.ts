@@ -7,6 +7,8 @@ export interface SpawnExecutorArgs {
   name?: string
   /** 上提档位（flash / pro / max）；默认 flash。上提仅可上调（§10.1）。 */
   model?: string
+  /** 上提推理强度（off / low / high / max）；默认取 layout.models.exec，缺省 high。仅可上调（MOD-2）。 */
+  reasoningEffort?: string
 }
 
 /** org_release_executor 入参（从任务 assignees 找执行者 session id）。 */

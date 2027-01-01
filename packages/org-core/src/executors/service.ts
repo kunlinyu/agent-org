@@ -8,7 +8,15 @@ import { SpecStore, TaskStore } from '../tasks/store.js'
 import { ensureSlot } from '../slots/index.js'
 import { COMMON_RULES, EXECUTOR_FLOW, executorIdentityPrompt } from '../roster/persona.js'
 import { composePrompt, readGlobal, readPathSlices, ruleDirs } from '../rules/index.js'
-import { checkUpgrade, modelOf, parseTier, tierOf, type Tier } from '../model/tiers.js'
+import {
+  checkEffortUpgrade,
+  checkUpgrade,
+  modelOf,
+  parseReasoningEffort,
+  parseTier,
+  tierOf,
+  type Tier,
+} from '../model/tiers.js'
 import { loadLayout } from '../roster/loadLayout.js'
 import { modelOptionsForRole } from '../roster/layout.js'
 import type { SpecEvent, SpecRecord, TaskRecord } from '../tasks/types.js'
@@ -94,6 +102,16 @@ export async function spawnExecutor(
   // layout.models.exec 给出默认 model / reasoningEffort；显式 model 档位上提时仍用档位映射的 model。
   const loadedLayout = loadLayout(ctx.cwd)
   const execModel = modelOptionsForRole(loadedLayout.ok ? loadedLayout.layout : undefined, 'exec')
+  let reasoningEffort = execModel.reasoningEffort
+  if (args?.reasoningEffort !== undefined) {
+    const requestedEffort = parseReasoningEffort(args.reasoningEffort)
+    if (requestedEffort === undefined) {
+      return { ok: false, error: `reasoningEffort 必须是 off / low / high / max 之一，收到 "${String(args.reasoningEffort)}"` }
+    }
+    const effortError = checkEffortUpgrade(execModel.reasoningEffort, requestedEffort)
+    if (effortError !== undefined) return { ok: false, error: effortError }
+    reasoningEffort = requestedEffort
+  }
 
   const prompt = executorPrompt(ctx.cwd)
 
@@ -105,9 +123,10 @@ export async function spawnExecutor(
     name,
     cwd: slotCwd,
     agentPreset: 'org-agent',
-    agentOptions: args?.model !== undefined
-      ? { model: modelOf(tier), reasoningEffort: execModel.reasoningEffort }
-      : execModel,
+    agentOptions: {
+      model: args?.model !== undefined ? modelOf(tier) : execModel.model,
+      reasoningEffort,
+    },
     maxDepth: 3,
     parent,
     provider: 'spawn',

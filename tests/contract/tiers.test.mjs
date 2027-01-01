@@ -2,6 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert'
 import {
+  checkEffortUpgrade,
   checkUpgrade,
   effortOf,
   modelOf,
@@ -62,4 +63,13 @@ test('parseReasoningEffort / modelOptionsOf：合法值 + 覆盖优先', () => {
     modelOptionsOf('rd', { model: 'x-model', reasoningEffort: 'max' }),
     { model: 'x-model', reasoningEffort: 'max' },
   )
+})
+
+test('checkEffortUpgrade：推理强度上提允许、下调拒绝', () => {
+  assert.strictEqual(checkEffortUpgrade('high', 'max'), undefined)
+  assert.strictEqual(checkEffortUpgrade('low', 'high'), undefined)
+  assert.strictEqual(checkEffortUpgrade('max', 'max'), undefined)
+  const down = checkEffortUpgrade('high', 'low')
+  assert.ok(down !== undefined && down.includes('不得下调'), 'high→low 拒绝')
+  assert.ok(checkEffortUpgrade('high', 'off').includes('不得下调'))
 })

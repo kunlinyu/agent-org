@@ -33,13 +33,16 @@ function definitionSpawnExecutor(adapters: Adapters): LocalToolDefinition {
     name: 'org_spawn_executor',
     description:
       'Spawn an executor subagent under rd. Only rd (or root) may spawn. At most 3 live executors. ' +
-      'The executor does not bind a task here; it claims a task by submitting a spec.',
+      'The executor does not bind a task here; it claims a task by submitting a spec. ' +
+      'Default model / reasoningEffort come from org/layout.yml models.exec; optional model (flash/pro/max) ' +
+      'and reasoningEffort (off/low/high/max) can only be upgraded, never lowered.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
         name: { type: 'string', description: 'Optional executor instance name; defaults to exec-<timestamp>.' },
         model: { type: 'string', description: 'Optional upgrade tier (flash/pro/max); default flash. Upgrade only raises, never lowers (§10.1).' },
+        reasoningEffort: { type: 'string', description: 'Optional upgrade of reasoning effort (off/low/high/max); default from layout.models.exec (else high). Upgrade only raises, never lowers (MOD-2).' },
       },
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
