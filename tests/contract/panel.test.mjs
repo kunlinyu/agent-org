@@ -184,6 +184,9 @@ test('panel：非 org 会话返回 project:false；子代理会话沿 parentSess
     assert.strictEqual(child.value.ready, true)
     assert.strictEqual(child.value.tree.slot, 'lead')
     assert.deepStrictEqual(calledWith, ['root-panel'], '树必须从根会话算（子代理自己不是根）')
+    const rootView = await handler('panel', { sessionId: 'root-panel' }, signal, OWNER)
+    assert.ok(rootView.ok)
+    assert.deepStrictEqual(child.value, rootView.value, 'AO-006：子代理会话与根会话的面板投影应一致')
 
     const slot = await handler('panel', { sessionId: 'slot-panel' }, signal, OWNER)
     assert.strictEqual(slot.ok, true)

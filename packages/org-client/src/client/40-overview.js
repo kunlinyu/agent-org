@@ -1,9 +1,12 @@
+    // AO-006：子会话与主会话共用「最后一次选中的子 tab」，切换会话后看到的仍是同一页。
+    let lastOrgTab = 0;
+
     function OverviewBody(props) {
       const { sessionId, useSessionStatus } = props;
       const statuses = useSessionStatus((value) => value);
       const [snapshot, setSnapshot] = React.useState(null);
       const [statsHover, setStatsHover] = React.useState(false);
-      const [activeTab, setActiveTab] = React.useState(0);
+      const [activeTab, setActiveTab] = React.useState(lastOrgTab);
       const [reloadSeq, setReloadSeq] = React.useState(0);
 
       React.useEffect(() => {
@@ -84,7 +87,7 @@
         TABS.map((label, i) => h('span', {
           key: label,
           className: i === activeTab ? 'org-tab org-tab--active' : 'org-tab',
-          onClick: () => setActiveTab(i),
+          onClick: () => { lastOrgTab = i; setActiveTab(i); },
         }, label)),
       );
       let content;
