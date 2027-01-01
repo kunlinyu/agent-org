@@ -21,6 +21,7 @@ import { registerRuleTools } from './rules/tools.js'
 import { registerDiscussionTools } from './discussion/tools.js'
 import { registerOrgPanelChannel } from './panel/channel.js'
 import type { AgentRef } from './adapter/types.js'
+import { registerStageTools } from './stage/index.js'
 
 /** 声明 org-core 依赖的 Host Service（Cordis 依赖注入）。 */
 export const inject = ['subagents', 'timer', 'storageDomain', 'tools', 'sessions', 'workingDirectory', 'agents', 'permissionPresets', 'skills', 'tokenMeter', 'sessionProjections']
@@ -35,6 +36,8 @@ export function apply(ctx: unknown, _config: unknown): void {
   registerExecutorTools(adapters)
   // Step 8：注册编制/观测/控制/初始化工具。
   registerOpsTools(adapters)
+  // AO-002：注册阶段应用工具（PM 在老板确认阶段后 apply，Host 给 active 角色发启动消息）。
+  registerStageTools(adapters)
   // Step 12：注册需求单 + 私有待办工具。
   registerRequirementTools(adapters)
   registerTodoTools(adapters)

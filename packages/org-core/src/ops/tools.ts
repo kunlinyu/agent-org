@@ -102,7 +102,7 @@ function definitionStatus(adapters: Adapters): LocalToolDefinition {
     name: 'org_status',
     description:
       'Read-only global status: subagent tree (with effective model and reasoningEffort), ' +
-      'role model table, and task-card statistics. Never writes events.',
+      'role model table, current stage (org/stage.yml), and task-card statistics. Never writes events.',
     parameters: EMPTY_PARAMS,
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(_args, exec) {

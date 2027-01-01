@@ -19,6 +19,8 @@ import {
   type DescendantEntry,
   type TreeSlot,
 } from '../roster/index.js'
+import { readStage } from '../stage/store.js'
+import type { StageRecord } from '../stage/types.js'
 
 /** 一次面板投影的完整返回（字段与旧客户端状态条/编队树/看板用的一致）。 */
 export interface PanelView {
@@ -35,6 +37,8 @@ export interface PanelView {
   inbox: InboxProjection
   /** 成本投影（Step 49）：纯 token 计量 + agent/model/task 三种分组 + 余额。 */
   cost: CostProjection | null
+  /** 当前阶段（AO-002）：org/stage.yml；未设置时 null。 */
+  stage: StageRecord | null
   /** ready=false 时的原因（例如 layout.yml 无效）。 */
   error?: string
 }
@@ -60,6 +64,7 @@ export function emptyPanelView(): PanelView {
       skipped: [],
     },
     cost: null,
+    stage: null,
   }
 }
 
@@ -99,6 +104,7 @@ export async function buildPanelView(
       board: projections.board,
       inbox,
       cost,
+      stage: readStage(cwd) ?? null,
       error: loaded.error,
     }
   }
@@ -116,5 +122,6 @@ export async function buildPanelView(
     board: projections.board,
     inbox,
     cost,
+    stage: readStage(cwd) ?? null,
   }
 }

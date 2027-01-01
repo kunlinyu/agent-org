@@ -113,11 +113,25 @@
       } else {
         content = h('div', { className: 'org-content' }, TAB_CONTENT[TABS[activeTab]]);
       }
+      const stage = s.stage;
+      const stageLine = s.project && s.ready
+        ? (stage
+            ? h('div', { className: 'org-stagebar' },
+                h('span', { className: 'org-stagebar__name' }, '阶段：' + stage.name),
+                h('span', { className: 'org-stagebar__meta' },
+                  'owner ' + stage.owner + ' · active ' + (stage.activeRoles || []).join('、')),
+                h('span', { className: 'org-stagebar__meta' },
+                  '交付物 ' + (stage.deliverables || []).length + ' 项 · 退出条件 ' + (stage.exitCriteria || []).length + ' 条'),
+              )
+            : h('div', { className: 'org-stagebar org-stagebar--empty' },
+                '阶段：未设置（PM 起草阶段提案 → 老板确认 → org_apply_stage）'))
+        : null;
 
       return h('div', { className: 'org-overview' },
         h('style', null, CSS),
         h('div', { className: 'org-statusbar' }, segLeft, segMid, segRight),
         tabs,
+        stageLine,
         content,
       );
     }

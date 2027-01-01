@@ -19,6 +19,8 @@ import { markSyncedLayout, readLayoutText } from '../clock/index.js'
 import { collectAgentTokenUsages, computeCostReport, type AgentTokenUsage } from '../cost/index.js'
 import { bootstrapProject, isBootstrapped, readLayout, readProposal, writeLayout, writeProposal } from './store.js'
 import { expandTemplate, TEAM_REPO_DIR, type ExpandResult } from '../templates/index.js'
+import { readStage } from '../stage/store.js'
+import { INITIAL_STAGE_PROMPT } from '../stage/service.js'
 import type {
   BootstrapArgs,
   CostReportArgs,
@@ -105,6 +107,23 @@ export async function bootstrap(
       spawnNote = '；建树：全部角色已存在（幂等）'
     }
     markSyncedLayout(readLayoutText(ctx.cwd))
+    // AO-002：新项目初始化后立即通知 PM 起草第一份阶段提案，不靠 HRD 记得点名、也不靠任务卡。
+    if (roster.errors.length === 0) {
+      const pmId = roster.roster.pm
+      if (pmId && typeof adapters.subagent.sendMessage === 'function') {
+        try {
+          await adapters.subagent.sendMessage(
+            root,
+            pmId,
+            [{ type: 'text', text: INITIAL_STAGE_PROMPT }],
+            { signal: new AbortController().signal },
+          )
+          spawnNote += '；已通知 pm 起草第一份阶段提案'
+        } catch {
+          // 通知失败不阻断 bootstrap；HRD 仍可手动让 PM 起草。
+        }
+      }
+    }
   }
 
   const parts = [
@@ -256,6 +275,7 @@ export async function status(ctx: OpsContext, adapters: SubagentAdapter): Promis
       tree,
       taskStats: statusCounts,
       models: modelRows,
+      stage: readStage(ctx.cwd) ?? null,
     },
   }
 }

@@ -27,11 +27,17 @@ function makeCtx(cwd, overrides = {}) {
 /** 空树 mock：listDescendants 返回空 → ensureRoster 会 spawn 全部槽位。 */
 function makeAdapters() {
   const spawned = []
+  const sent = []
   return {
     spawned,
+    sent,
     subagent: {
       rootOf: () => ({ id: 'root-session' }),
       listDescendants: async () => [],
+      sendMessage: async (_sender, targetId, content) => {
+        sent.push({ targetId, text: content[0].text })
+        return 'msg'
+      },
       startActivation: async (spec) => {
         spawned.push(spec.name)
         return { childId: `new-${spec.name}`, name: spec.name, result: Promise.resolve({}), dispose: async () => {} }
@@ -51,6 +57,10 @@ test('全新项目（都 null）：展开模板 + 建树 8 角色 + org 骨架',
     const r = await bootstrap(makeCtx(dir), adapters, {})
     assert.strictEqual(r.ok, true)
     assert.match(r.message, /已建树 8 个角色/, r.message)
+    assert.ok(
+      adapters.sent.some((s) => s.targetId === 'new-pm' && s.text.includes('阶段提案')),
+      'bootstrap 后应自动通知 PM 起草第一份阶段提案（AO-002 的启动触发）',
+    )
     // 项目模板展开。
     assert.ok(existsSync(join(dir, 'docs', 'prd.md')), '项目 docs/prd.md 应展开')
     assert.ok(existsSync(join(dir, 'docs', 'devops.md')), '项目 docs/devops.md 应展开')

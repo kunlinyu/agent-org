@@ -38,6 +38,14 @@
   overflow-x: auto; scrollbar-width: none;
 }
 .org-tabs::-webkit-scrollbar { display: none; }
+.org-stagebar {
+  display: flex; flex: none; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+  padding: 4px 10px 6px; font-size: 11px; color: var(--dsw-alias-label-secondary);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+}
+.org-stagebar__name { font-weight: 600; color: var(--dsw-alias-label-primary); }
+.org-stagebar__meta { color: var(--dsw-alias-label-tertiary); }
+.org-stagebar--empty { color: var(--dsw-alias-label-tertiary); }
 .org-tab {
   display: flex; flex: 0 0 auto; align-items: center;
   height: 28px; padding: 0 10px;

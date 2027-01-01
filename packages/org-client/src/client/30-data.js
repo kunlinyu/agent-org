@@ -28,6 +28,7 @@
           board: view.board && typeof view.board === 'object' ? view.board : null,
           inbox: view.inbox && typeof view.inbox === 'object' ? view.inbox : null,
           cost: view.cost && typeof view.cost === 'object' ? view.cost : null,
+          stage: view.stage && typeof view.stage === 'object' ? view.stage : null,
         };
       } catch (err) {
         void err;
