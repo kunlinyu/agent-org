@@ -11,7 +11,11 @@ export interface InboxRow {
   originSlot: string
   /** 发起者会话 id（打开来源会话 / 深谈 fork 用）。 */
   originSessionId: string
+  /** 责任角色槽位（AO-005）：代发时与 originSlot 不同；答复唤醒它。 */
+  responsibleSlot: string
   summary: string
+  /** 完整背景 / 方案（AO-004）。 */
+  detail?: string
   status: RequestStatus
   taskId?: string
   options: string[]

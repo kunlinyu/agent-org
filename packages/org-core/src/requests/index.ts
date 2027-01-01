@@ -5,7 +5,7 @@ export type { RequestContext } from './service.js'
 export { registerRequestTools } from './tools.js'
 export { InboxMergeStore, INBOX_MERGES_DIR, mergeInboxRequests } from './inbox-merge.js'
 export type { InboxMergeRecord, MergeInboxArgs, MergeInboxResult } from './inbox-merge.js'
-export { wakeOriginSession, formatWakeMessage } from './wake.js'
+export { wakeOriginSession, formatWakeMessage, resolveResponsibleSessionId } from './wake.js'
 export type { WakeOriginInput } from './wake.js'
 export type {
   RequestStatus,

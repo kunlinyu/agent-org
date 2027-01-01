@@ -106,7 +106,10 @@ function definitionUpdateTask(adapters: Adapters): LocalToolDefinition {
 function definitionReportParent(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_report_parent',
-    description: 'Report to your direct supervisor (the task creator). The report target must equal the task creator.',
+    description:
+      'Report to your direct supervisor (the task creator). The report target must equal the task creator. ' +
+      'This is task-level feedback to your supervisor, NOT a channel to the boss: anything needing the boss\'s ' +
+      'confirmation, approval, or awareness must go through org_request_user (the inbox is the only boss-facing channel).',
     parameters: {
       type: 'object',
       additionalProperties: false,

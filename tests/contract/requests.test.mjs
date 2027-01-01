@@ -283,3 +283,43 @@ test('AO-008：org_request_user 说明与 PRD 规则要求给足选项并说明�
   assert.ok(prd.includes('代价/影响'), 'PRD 规则应要求写清代价/影响')
   assert.ok(prd.includes('推荐理由'), 'PRD 规则应要求说明推荐理由')
 })
+
+test('AO-003/004/005：工具说明要求必须进收件箱，并新增 detail / responsibleSlot', () => {
+  const defs = []
+  registerRequestTools({
+    hooks: { registerTool: (def) => { defs.push(def); return () => {} } },
+  })
+  const def = defs.find((d) => d.name === 'org_request_user')
+  assert.match(def.description, /confirmation, approval, or awareness MUST/i)
+  assert.match(def.description, /does NOT count/i)
+  assert.ok(def.parameters.properties.detail, '应有 detail 入参')
+  assert.ok(def.parameters.properties.responsibleSlot, '应有 responsibleSlot 入参')
+})
+
+test('AO-004/005：requestUser 落 detail 与 responsibleSlot（缺省 = originSlot）', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const ctx = makeCtx({ cwd: dir })
+    const detail = '## 背景\n第一阶段是需求收集。\n\n## 需要确认\n是否批准？'
+    const r = await requestUser(ctx, store, {
+      summary: '批准阶段规划',
+      detail,
+      responsibleSlot: 'pm',
+    })
+    const rec = store.read(r.requestId)
+    assert.strictEqual(rec.detail, detail)
+    assert.strictEqual(rec.responsibleSlot, 'pm', '代发时记录责任角色')
+    assert.strictEqual(rec.originSlot, 'rd', 'originSlot 仍是发起者')
+    assert.ok(
+      readFileSync(join(dir, 'org', 'requests', r.requestId + '.md'), 'utf8').includes('完整正文'),
+      '请求单正文应带 detail',
+    )
+
+    const r2 = await requestUser(ctx, store, { summary: '默认责任角色' })
+    assert.strictEqual(store.read(r2.requestId).responsibleSlot, 'rd', '缺省=originSlot')
+    assert.strictEqual(store.read(r2.requestId).detail, undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

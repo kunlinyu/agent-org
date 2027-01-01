@@ -7,7 +7,7 @@ import { ROOT_SLOT } from '../roster/index.js'
 import { answerRequest, type RequestContext } from '../requests/service.js'
 import { RequestStore } from '../requests/store.js'
 import { InboxMergeStore, mergeInboxRequests } from '../requests/inbox-merge.js'
-import { wakeOriginSession } from '../requests/wake.js'
+import { resolveResponsibleSessionId, wakeOriginSession } from '../requests/wake.js'
 import type { RequestStatus } from '../requests/types.js'
 import { applyWriteEffects, commitWorktree, makeStoreCache, sendNotification } from '../shared/index.js'
 
@@ -76,13 +76,17 @@ export async function answerFromPanel(
       commit: `org: 答复 ${input.requestId}`,
     })
     // 回答回流：仅首次成功回答走到这里（重复回答 / canceled 已在上面按 already 提前返回，不重复唤醒）。
-    await wakeOriginSession(adapters, {
-      sender: ctx.callerAgent,
-      originSessionId: rec.originSessionId,
-      requestId: rec.requestId,
-      summary: rec.summary,
-      answer: answerText,
-    })
+    // AO-005：代发时唤醒 responsibleSlot 的当前活体会话，而不是 origin。
+    const targetId = await resolveResponsibleSessionId(adapters, ctx.callerAgent, rec)
+    if (targetId) {
+      await wakeOriginSession(adapters, {
+        sender: ctx.callerAgent,
+        originSessionId: targetId,
+        requestId: rec.requestId,
+        summary: rec.summary,
+        answer: answerText,
+      })
+    }
   }
   return { ok: true, status: 'answered' }
 }
@@ -127,10 +131,12 @@ export async function mergeFromPanel(
     .filter((r): r is NonNullable<typeof r> => r !== undefined)
   commitWorktree(input.cwd, `org: 合并答复 ${result.mergeId}`)
   for (const rec of records) {
+    const targetId = await resolveResponsibleSessionId(adapters, ctx.callerAgent, rec)
+    if (!targetId) continue
     await sendNotification(
       adapters,
       ctx.callerAgent,
-      { kind: 'session', id: rec.originSessionId },
+      { kind: 'session', id: targetId },
       `你的请示「${rec.summary}」（${rec.requestId}）已被老板合并答复（${result.mergeId}）：${answer}`,
     )
   }

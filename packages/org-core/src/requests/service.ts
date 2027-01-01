@@ -28,6 +28,14 @@ export async function requestUser(
   args: RequestUserArgs,
 ): Promise<ServiceResult> {
   const summary = requireString(args?.summary, 'summary')
+  const detailRaw = args?.detail
+  if (detailRaw !== undefined && typeof detailRaw !== 'string') throw new Error('detail 必须是字符串')
+  const detail = detailRaw?.trim()
+  const responsibleRaw = args?.responsibleSlot
+  if (responsibleRaw !== undefined && (typeof responsibleRaw !== 'string' || responsibleRaw.trim() === '')) {
+    throw new Error('responsibleSlot 必须是非空字符串')
+  }
+  const responsibleSlot = responsibleRaw === undefined ? ctx.callerSlot : responsibleRaw.trim()
   const options = args?.options ?? []
   if (!Array.isArray(options) || options.some((o) => typeof o !== 'string')) {
     throw new Error('options 必须是字符串数组')
@@ -60,7 +68,9 @@ export async function requestUser(
       requestId,
       originSessionId: ctx.callerId,
       originSlot: ctx.callerSlot,
+      responsibleSlot,
       summary,
+      ...(detail !== undefined && detail !== '' ? { detail } : {}),
       options,
       ...(recommendation !== undefined ? { recommendation } : {}),
       reversible,

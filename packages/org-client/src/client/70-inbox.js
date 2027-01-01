@@ -321,9 +321,14 @@
 
         detailNode = h('div', { className: 'org-inbox__detail-body' },
           h('div', { className: 'org-inbox__summary' }, r.summary),
+          r.detail ? h('div', { className: 'org-inbox__detail-text' }, r.detail) : null,
           h('div', { className: 'org-inbox__chips' }, chips),
           h('div', { className: 'org-inbox__source' },
-            '来源：' + r.originSlot + ' · ' + boardTime(r.createdAt)),
+            '来源：' + r.originSlot
+              + (r.responsibleSlot && r.responsibleSlot !== r.originSlot ? '（代发）' : '')
+              + ' · ' + boardTime(r.createdAt)),
+          h('div', { className: 'org-inbox__source org-inbox__route' },
+            '回复将交给：' + (r.responsibleSlot || r.originSlot) + '（答复后唤醒）'),
           r.taskId ? h('div', { className: 'org-inbox__source' }, '任务：' + r.taskId) : null,
           r.recommendation && (r.options || []).length === 0
             ? h('div', { className: 'org-inbox__source' }, '建议：' + r.recommendation)

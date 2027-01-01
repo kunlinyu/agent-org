@@ -5,6 +5,7 @@
 // host 插件不经它投递；文档里「subagents/prompt 唤醒发起 agent」在 host 侧的落地就是本文件的 sendMessage。
 import type { Adapters } from '../adapter/index.js'
 import type { AgentRef } from '../adapter/types.js'
+import type { RequestRecord } from './types.js'
 
 /** 唤醒投递入参。 */
 export interface WakeOriginInput {
@@ -42,4 +43,30 @@ export async function wakeOriginSession(adapters: Adapters, input: WakeOriginInp
   } catch {
     return false
   }
+}
+
+/**
+ * 解析「答复后该唤醒谁」的会话 id（AO-005）。
+ * responsibleSlot 缺省 = originSlot；非 root 槽位优先按当前 descendants 解析（覆盖上下文重启后的新 sessionId），
+ * 找不到同槽位活体会话时：责任槽位=originSlot 才回退 originSessionId，代发给别的槽位则返回 undefined（不误发）。
+ */
+export async function resolveResponsibleSessionId(
+  adapters: Pick<Adapters, 'subagent'>,
+  root: AgentRef,
+  record: Pick<RequestRecord, 'originSessionId' | 'originSlot' | 'responsibleSlot'>,
+): Promise<string | undefined> {
+  const slot = record.responsibleSlot?.trim() || record.originSlot
+  if (slot === '' || slot === 'hrd') return record.originSessionId
+  try {
+    const rows = await adapters.subagent.listDescendants(root.id) as unknown as Array<{
+      id?: string
+      path?: string
+      label?: string
+    }>
+    const hit = rows.find((d) => (typeof d.path === 'string' ? d.path.split('/').pop() : undefined) === slot || d.label === slot)
+    if (hit?.id) return hit.id
+  } catch {
+    // 回退旧行为：找不到当前实例时仍用原始会话。
+  }
+  return slot === record.originSlot ? record.originSessionId : undefined
 }

@@ -216,3 +216,25 @@ test('Step 46：幂等——同一 requestId 重复派生结果一致；events �
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('AO-004/005：InboxRow 透传 detail 与 responsibleSlot；旧单回退 originSlot', () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    writeRequest(store, 'req-detail', {
+      detail: '完整背景与方案\n第二段',
+      originSlot: 'hrd',
+      originSessionId: 'session-hrd',
+      responsibleSlot: 'pm',
+    })
+    writeRequest(store, 'req-legacy', {})
+    const inbox = computeRequests(dir, '2026-12-27T12:00:00.000Z')
+    const withDetail = inbox.rows.find((r) => r.requestId === 'req-detail')
+    assert.strictEqual(withDetail.detail, '完整背景与方案\n第二段')
+    assert.strictEqual(withDetail.responsibleSlot, 'pm')
+    const legacy = inbox.rows.find((r) => r.requestId === 'req-legacy')
+    assert.strictEqual(legacy.responsibleSlot, 'rd', '旧单无 responsibleSlot → 取 originSlot')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

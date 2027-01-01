@@ -19,6 +19,9 @@ export class RequestStore extends FrontmatterStore<RequestRecord> {
 
   protected renderBody(record: RequestRecord): string {
     const lines: string[] = [`# 请示 ${record.requestId}`, '', `**结论**：${record.summary}`, '']
+    if (record.detail) {
+      lines.push('**完整正文**：', '', record.detail, '')
+    }
     if (record.options.length > 0) {
       lines.push('**选项**：')
       record.options.forEach((o, i) => lines.push(`${i + 1}. ${o}`))

@@ -252,6 +252,7 @@
 }
 .org-inbox__detail-body { padding: 8px 10px 14px; }
 .org-inbox__summary { margin-bottom: 4px; font-size: 13px; font-weight: 600; line-height: 1.45; word-break: break-word; }
+.org-inbox__detail-text { white-space: pre-wrap; margin: 4px 0 6px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); word-break: break-word; }
 .org-inbox__chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
 .org-inbox__chip {
   padding: 0 4px; font-size: 11px; line-height: 16px;

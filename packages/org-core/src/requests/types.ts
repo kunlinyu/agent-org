@@ -30,6 +30,10 @@ export interface RequestRecord {
   /** 关联任务 id，Step 6 引入任务后才会有值。 */
   taskId?: string
   summary: string
+  /** 请示的完整背景 / 方案 / 取舍（AO-004）；summary 只留一句话。 */
+  detail?: string
+  /** 责任角色槽位（AO-005）：代发时与 originSlot 不同，答复唤醒它；缺省 = originSlot。 */
+  responsibleSlot?: string
   options: string[]
   recommendation?: string
   reversible: boolean
@@ -47,6 +51,10 @@ export interface RequestRecord {
 export interface RequestUserArgs {
   /** 一句话结论（必填，见 COM-11/COM-12：一条只问一个问题）。 */
   summary: string
+  /** 完整背景 / 方案 / 取舍（强烈建议；收件箱详情显示全文）。 */
+  detail?: string
+  /** 责任角色槽位（代发时指定）；缺省 = 调用者自己的槽位。 */
+  responsibleSlot?: string
   /** 供老板选择的选项（可空）。 */
   options?: string[]
   /** 建议（可空）。 */

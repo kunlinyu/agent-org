@@ -253,3 +253,23 @@ test('AO-007：输入自定义回复会清掉选项选中，仍需点「提交�
   await findButton(tree, '提交').props.onClick()
   assert.deepStrictEqual(calls, [['req-a', '先补充一个追问']])
 })
+
+test('AO-004/005：收件箱正文显示 detail 全文、代发标记与回复去向', () => {
+  const row = inboxRow({
+    requestId: 'req-delegated',
+    originSlot: 'hrd',
+    originSessionId: 'session-root',
+    responsibleSlot: 'pm',
+    detail: '## 背景\n这是完整方案。\n\n## 需要确认\n是否批准？',
+  })
+  const ui = loadInboxUi()
+  const node = ui.InboxTab({
+    inbox: { rows: [row], total: 1, pending: 1, waiting: 0, unread: 1, recentClosed: [], skipped: [] },
+    sessionId: 'session-root',
+  })
+  const text = textOf(node)
+  assert.ok(text.includes('## 背景'), '应显示 detail 全文')
+  assert.ok(text.includes('是否批准？'), '应显示 detail 完整内容')
+  assert.ok(text.includes('来源：hrd（代发）'), '应显示代发人')
+  assert.ok(text.includes('回复将交给：pm'), '应显示回复将交给谁')
+})

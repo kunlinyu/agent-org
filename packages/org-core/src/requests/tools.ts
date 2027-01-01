@@ -13,6 +13,7 @@ import type { DescendantEntry } from '../roster/index.js'
 import { RequestStore } from './store.js'
 import { answerRequest, cancelRequest, requestUser, toToolResult, type RequestContext } from './service.js'
 import type { AnswerArgs, CancelArgs, RequestUserArgs } from './types.js'
+import { resolveResponsibleSessionId } from './wake.js'
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -52,6 +53,10 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
       '(report summary, cost, audit). One request asks exactly one question; leave options empty for a pure notice ' +
       '(the boss acknowledges with an empty answer = "知道了" or asks a follow-up). ' +
       'Non-reversible requests are forced blocking. ' +
+      'Anything that needs the boss\'s confirmation, approval, or awareness MUST be submitted through this tool — ' +
+      'writing it only in project docs, reporting via org_report_parent, or letting HRD relay does NOT count. ' +
+      'The responsible role should submit in its own name; if someone else must file it, set responsibleSlot so ' +
+      'the answer wakes that role and the inbox shows who will receive it. ' +
       'Option quality for a decision request: for a simple choice give enough directly selectable options ' +
       '(typically 4-8), covering the realistic routes (recommended / conservative / do-not-do or defer), ' +
       'without padding; each option must state in one sentence what choosing it means and its cost or impact — ' +
@@ -61,6 +66,14 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
       additionalProperties: false,
       properties: {
         summary: { type: 'string', description: 'One-line conclusion of the matter.' },
+        detail: {
+          type: 'string',
+          description: 'Full context for an informed decision: background, proposal, trade-offs, what exactly must be confirmed. Shown in the inbox detail.',
+        },
+        responsibleSlot: {
+          type: 'string',
+          description: 'Slot that owns this question and receives the answer (e.g. "pm") when someone else submits on its behalf; defaults to your own slot.',
+        },
         options: {
           type: 'array',
           items: { type: 'string' },
@@ -116,11 +129,12 @@ function definitionAnswer(adapters: Adapters): LocalToolDefinition {
       const result = await answerRequest(ctx, getStore(ctx.cwd), args as never)
       if (result.ok) {
         const rec = getStore(ctx.cwd).read(result.requestId!)
+        const targetId = rec ? await resolveResponsibleSessionId(adapters, ctx.callerAgent, rec) : undefined
         await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
           commit: `org: 答复 ${result.requestId}`,
-          notify: rec
+          notify: rec && targetId
             ? {
-                target: { kind: 'session' as const, id: rec.originSessionId },
+                target: { kind: 'session' as const, id: targetId },
                 message: `你的请示「${rec.summary}」（${rec.requestId}）已被答复：${(args as AnswerArgs).answer}`,
               }
             : undefined,

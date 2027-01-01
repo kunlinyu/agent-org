@@ -49,7 +49,7 @@ function makeRig(cwd, options = {}) {
     startActivation: async () => {
       throw new Error('not used')
     },
-    listDescendants: async () => [],
+    listDescendants: async () => options.descendants ?? [],
   }
   const adapters = {
     sessions: { get: (id) => sessions.get(id) },
@@ -177,6 +177,35 @@ test('wake：canceled / 不存在的 requestId 不唤醒；投递失败不阻断
     assert.strictEqual(rec.status, 'answered')
     assert.strictEqual(rec.events.length, 2)
     assert.strictEqual(rec.events[1].answer, '照常答复')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('AO-005：代发请示答复唤醒 responsibleSlot 的当前会话，而不是 origin', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'org-inbox-wake-responsible-'))
+  try {
+    const store = new RequestStore(dir)
+    writeRequest(store, 'req-resp', {
+      originSessionId: 'session-hrd-old',
+      originSlot: 'hrd',
+      responsibleSlot: 'pm',
+    })
+    const rig = makeRig(dir, {
+      descendants: [{ id: 'session-pm-current', path: 'pm', parentId: 'root-w', depth: 1 }],
+    })
+    const handler = createOrgPanelHandler(rig.adapters)
+    const r = await handler(
+      'answer',
+      { sessionId: 'root-w', requestId: 'req-resp', answer: '批准' },
+      SIGNAL,
+      OWNER,
+    )
+    assert.strictEqual(r.ok, true)
+    assert.strictEqual(r.value.ok, true)
+    assert.strictEqual(rig.sent.length, 1)
+    assert.strictEqual(rig.sent[0].targetId, 'session-pm-current', '唤醒责任槽位 pm 的当前会话')
+    assert.notStrictEqual(rig.sent[0].targetId, 'session-hrd-old', '不唤醒 origin')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
