@@ -18,8 +18,21 @@
       return when + ' · ' + String(ev.type || '事件');
     }
 
+    function inboxRoleName(nodes, slot) {
+      if (!slot) return '';
+      if (Array.isArray(nodes)) {
+        const hit = nodes.find((n) => n && (n.slot === slot || (slot === 'hrd' && n.slot === 'lead')));
+        if (hit && hit.role) return hit.role;
+      }
+      return slot === 'hrd' ? 'HRD' : '';
+    }
+
+    function inboxAvatarText(slot) {
+      return String(slot || '?').replace(/^exec-/, 'ex').slice(0, 2).toUpperCase();
+    }
+
     function InboxTab(props) {
-      const { inbox, sessionId, onAnswer, onConsult, onMerge, onRefresh } = props;
+      const { inbox, sessionId, nodes, onAnswer, onConsult, onMerge, onRefresh } = props;
       const data = inbox || {
         rows: [], total: 0, pending: 0, waiting: 0, unread: 0, recentClosed: [], skipped: [],
       };
@@ -232,8 +245,13 @@
       if (selected) {
         const r = selected;
         const isComplex = r.form === 'complex';
+        const statusText = r.status === 'pending' ? '待回复' : r.status;
+        const respSlot = r.responsibleSlot || r.originSlot;
+        const originRole = inboxRoleName(nodes, r.originSlot);
+        const respRole = inboxRoleName(nodes, respSlot);
+        const respLabel = respRole ? respRole + '（' + respSlot + '）' : respSlot;
+        const delegated = Boolean(r.responsibleSlot && r.responsibleSlot !== r.originSlot);
         const chips = [
-          h('span', { key: 'status', className: 'org-inbox__chip org-inbox__chip--solid' }, r.status),
           isComplex ? h('span', { key: 'form', className: 'org-inbox__chip' }, '复杂沟通') : null,
           h('span', { key: 'rev', className: 'org-inbox__chip' }, r.reversible ? '可逆' : '不可逆'),
           r.blocking ? h('span', { key: 'block', className: 'org-inbox__chip' }, '阻塞') : null,
@@ -334,17 +352,38 @@
           : h('div', { className: 'org-inbox__closed' },
               r.status === 'answered' ? '已答复' : r.status === 'canceled' ? '已取消' : r.status);
 
-        detailNode = h('div', { className: 'org-inbox__detail-body' },
-          h('div', { className: 'org-inbox__summary' }, r.summary),
-          r.detail ? h('div', { className: 'org-inbox__detail-text' }, r.detail) : null,
-          h('div', { className: 'org-inbox__chips' }, chips),
-          h('div', { className: 'org-inbox__source' },
-            '来源：' + r.originSlot
-              + (r.responsibleSlot && r.responsibleSlot !== r.originSlot ? '（代发）' : '')
-              + ' · ' + boardTime(r.createdAt)),
-          h('div', { className: 'org-inbox__source org-inbox__route' },
-            '回复将交给：' + (r.responsibleSlot || r.originSlot) + '（答复后唤醒）'),
-          r.taskId ? h('div', { className: 'org-inbox__source' }, '任务：' + r.taskId) : null,
+        const detailHead = h('div', { className: 'org-inbox__detail-head' },
+          h('div', { className: 'org-inbox__subject-row' },
+            h('div', { className: 'org-inbox__summary' }, r.summary),
+            h('span', { className: 'org-inbox__chip org-inbox__chip--solid org-inbox__head-status' }, statusText),
+          ),
+          h('div', { className: 'org-inbox__chips org-inbox__head-chips' }, chips),
+          h('div', { className: 'org-inbox__sender' },
+            h('span', { className: 'org-inbox__avatar' }, inboxAvatarText(r.originSlot)),
+            h('div', { className: 'org-inbox__sender-main' },
+              h('div', null,
+                h('span', { className: 'org-inbox__sender-name' }, originRole || r.originSlot),
+                originRole ? h('span', { className: 'org-inbox__addr' }, r.originSlot) : null,
+                delegated ? h('span', { className: 'org-inbox__delegated' }, '代发') : null,
+              ),
+              h('div', { className: 'org-inbox__to' }, '发给 老板（你）'),
+            ),
+            h('div', { className: 'org-inbox__when' },
+              boardTime(r.createdAt),
+              r.pending
+                ? h('span', { className: 'org-inbox__head-wait' }, '已等 ' + inboxWaitLabel(r.waitMs))
+                : null,
+            ),
+          ),
+          h('div', { className: 'org-inbox__route' },
+            '回复将交给：' + respLabel
+              + (delegated ? ' · 原发起 ' + r.originSlot + ' → ' + respSlot : '')
+              + ' · 答复后唤醒'),
+          r.taskId ? h('div', { className: 'org-inbox__route' }, '任务：' + r.taskId) : null,
+        );
+
+        const detailBody = h('div', { className: 'org-inbox__detail-body' },
+          h('div', { className: 'org-inbox__detail-text' }, r.detail || '无更多正文'),
           r.recommendation && (r.options || []).length === 0
             ? h('div', { className: 'org-inbox__source' }, '建议：' + r.recommendation)
             : null,
@@ -358,6 +397,7 @@
           ),
           replyArea,
         );
+        detailNode = [detailHead, detailBody];
       }
 
       return h('div', { className: 'org-inbox' },

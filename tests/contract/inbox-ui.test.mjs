@@ -270,8 +270,52 @@ test('AO-004/005：收件箱正文显示 detail 全文、代发标记与回复�
   const text = textOf(node)
   assert.ok(text.includes('## 背景'), '应显示 detail 全文')
   assert.ok(text.includes('是否批准？'), '应显示 detail 完整内容')
-  assert.ok(text.includes('来源：hrd（代发）'), '应显示代发人')
+  assert.ok(text.includes('代发'), '应显示代发标记')
+  assert.ok(text.includes('发给 老板（你）'), '发件人行应显示收件人')
   assert.ok(text.includes('回复将交给：pm'), '应显示回复将交给谁')
+})
+
+test('详情头 v1.4：邮件式发件人行使用 roster 角色名，状态/摘要/时间/等待在头部', () => {
+  const ui = loadInboxUi()
+  const row = inboxRow({ form: 'complex', blocking: true, cost: 500 })
+  const nodes = [
+    { slot: 'lead', role: 'HRD' },
+    { slot: 'rd', role: '研发总监' },
+    { slot: 'pm', role: '项目经理' },
+    { slot: 'arch', role: '架构师' },
+  ]
+  const node = ui.InboxTab({
+    inbox: { rows: [row], total: 1, pending: 1, waiting: 1, unread: 1, recentClosed: [], skipped: [] },
+    sessionId: 'session-root',
+    nodes,
+  })
+  const text = textOf(node)
+  for (const need of ['待回复', '研发总监', 'rd', '发给 老板（你）', '已等 3 天', '复杂沟通', '阻塞', '花钱 ¥500', '回复将交给：研发总监（rd）', '答复后唤醒']) {
+    assert.ok(text.includes(need), '详情头缺少：' + need)
+  }
+  const classes = classTextOf(node)
+  assert.ok(classes.includes('org-inbox__detail-head'), '应有独立详情头')
+  assert.ok(classes.includes('org-inbox__avatar'), '应有发件人头像字标')
+  assert.ok(classes.includes('org-inbox__head-wait'), '应有已等标签')
+})
+
+test('详情头 v1.4：代发时发件人行标「代发」，回复去向显示原发起 → 责任角色', () => {
+  const ui = loadInboxUi()
+  const row = inboxRow({ originSlot: 'hrd', originSessionId: 'session-root', responsibleSlot: 'pm' })
+  const nodes = [
+    { slot: 'lead', role: 'HRD' },
+    { slot: 'rd', role: '研发总监' },
+    { slot: 'pm', role: '项目经理' },
+  ]
+  const text = textOf(ui.InboxTab({
+    inbox: { rows: [row], total: 1, pending: 1, waiting: 0, unread: 1, recentClosed: [], skipped: [] },
+    sessionId: 'session-root',
+    nodes,
+  }))
+  assert.ok(text.includes('HRD'), '来源角色应显示 HRD（root 转 lead 的 role）')
+  assert.ok(text.includes('代发'))
+  assert.ok(text.includes('回复将交给：项目经理（pm）'))
+  assert.ok(text.includes('原发起 hrd → pm'))
 })
 
 test('AO-009：复杂沟通显示「先深谈（推荐）」入口，点击进入深谈且不直接答复', async () => {

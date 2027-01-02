@@ -254,12 +254,35 @@
   color: var(--dsw-alias-label-tertiary); font-size: 12px;
 }
 .org-inbox__detail { flex: 1 1 0; min-width: 0; overflow: auto; }
+.org-inbox__detail-head {
+  position: sticky; top: 0; z-index: 2;
+  padding: 8px 10px 7px; background: var(--dsw-alias-bg-base);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l4);
+}
 .org-inbox__detail-empty {
   padding: 20px 10px; text-align: center;
   color: var(--dsw-alias-label-tertiary); font-size: 12px;
 }
 .org-inbox__detail-body { padding: 8px 10px 14px; }
-.org-inbox__summary { margin-bottom: 4px; font-size: 13px; font-weight: 600; line-height: 1.45; word-break: break-word; }
+.org-inbox__subject-row { display: flex; align-items: flex-start; gap: 6px; }
+.org-inbox__summary { flex: 1; min-width: 0; margin: 0; font-size: 14px; font-weight: 600; line-height: 1.45; word-break: break-word; }
+.org-inbox__head-status { flex: none; white-space: nowrap; }
+.org-inbox__head-chips { margin: 4px 0 0; }
+.org-inbox__sender { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; }
+.org-inbox__avatar {
+  flex: none; width: 26px; height: 26px; border-radius: 50%;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 600; color: var(--dsw-alias-label-secondary);
+}
+.org-inbox__sender-main { flex: 1; min-width: 0; font-size: 11px; line-height: 1.45; }
+.org-inbox__sender-name { font-size: 13px; font-weight: 600; }
+.org-inbox__addr { margin-left: 4px; font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.org-inbox__delegated { margin-left: 4px; font-size: 10px; color: var(--dsw-alias-state-warn-primary); }
+.org-inbox__to { font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.org-inbox__when { flex: none; text-align: right; white-space: nowrap; font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.org-inbox__head-wait { display: block; font-size: 10px; font-weight: 600; color: var(--dsw-alias-label-secondary); }
+.org-inbox__route { margin-top: 3px; font-size: 11px; color: var(--dsw-alias-label-tertiary); word-break: break-word; }
 .org-inbox__detail-text { white-space: pre-wrap; margin: 4px 0 6px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); word-break: break-word; }
 .org-inbox__chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
 .org-inbox__chip {

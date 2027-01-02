@@ -103,6 +103,7 @@
         content = h(InboxTab, {
           inbox: s.inbox,
           sessionId,
+          nodes,
           onAnswer: (requestId, answer) => callOrgAction('answer', { sessionId, requestId, answer }),
           onConsult: (topic) => callOrgAction('consult', { sessionId, topic }),
           onMerge: (requestIds, reason, answer) => callOrgAction('mergeRequests', { sessionId, requestIds, reason, answer }),
