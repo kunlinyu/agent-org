@@ -186,3 +186,32 @@ test('Step 48：坏 payload 走结构化失败，不写任何单据', async () =
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('停止子代理后（live session 已释放）面板仍能通过 sessionQuery 解析 cwd / root，不显示「未检测到项目」', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'org-panel-stopped-'))
+  try {
+    const rig = makeRig(dir)
+    // 模拟：UI 还在看刚被停止的 PM session，但 live sessions.get(child) 已为 undefined。
+    const childId = 'stopped-child'
+    rig.adapters.sessionQuery = {
+      listHeaders: async () => [
+        { id: childId, cwd: dir, parentSession: 'root-x' },
+        { id: 'root-x', cwd: dir },
+      ],
+    }
+    const handler = createOrgPanelHandler(rig.adapters)
+    const r = await handler('panel', { sessionId: childId }, SIGNAL, OWNER)
+    assert.strictEqual(r.ok, true)
+    assert.strictEqual(r.value.project, true, '非 live 子会话仍应投影到项目')
+    assert.strictEqual(r.value.ready, true)
+    assert.strictEqual(r.value.tree.sessionId, 'root-x', '父链应解析到 root-x')
+
+    const noQuery = createOrgPanelHandler(rig.adapters)
+    delete rig.adapters.sessionQuery
+    const nulled = await noQuery('panel', { sessionId: childId }, SIGNAL, OWNER)
+    assert.strictEqual(nulled.ok, true)
+    assert.strictEqual(nulled.value.project, false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

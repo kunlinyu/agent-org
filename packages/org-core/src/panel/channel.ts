@@ -1,6 +1,7 @@
 // panel/channel：DSH Connection 的 Host→Client 通用 RPC 通道（不落盘、不走 Typert codegen）。
 // 同款用法见 DSH 自带 dsh-timeline：connection.rpc.handle(channel, handler) / client connection.rpc.call。
 import type { Adapters } from '../adapter/index.js'
+import type { SessionHeaderLite } from '../adapter/sessionQuery.js'
 import { getClockState } from '../clock/index.js'
 import { computeInboxDetail, type InboxDetail } from '../projections/index.js'
 import { isOrgProject, resolveProjectRoot } from '../shared/index.js'
@@ -41,12 +42,18 @@ function failure(code: string, message: string): RpcFailure {
 }
 
 /** 从任意会话（可能为子代理）沿 parentSession 走到树根 session id。 */
-function resolveRootSessionId(adapters: Adapters, sessionId: string): string | undefined {
+function resolveRootSessionId(
+  adapters: Adapters,
+  sessionId: string,
+  headers?: ReadonlyMap<string, SessionHeaderLite>,
+): string | undefined {
   let current: string | undefined = sessionId
   for (let i = 0; i < 32 && current !== undefined; i += 1) {
     const session = adapters.sessions.get(current)
-    if (!session) return undefined
-    const parent = session.header.parentSession
+    const meta: SessionHeaderLite | undefined = headers?.get(current)
+    const header: { readonly parentSession?: string } | undefined = session?.header ?? meta
+    if (!header) return undefined
+    const parent: string | undefined = header.parentSession
     if (!parent) return current
     current = parent
   }
@@ -84,13 +91,25 @@ export function createOrgPanelHandler(adapters: Adapters) {
     try {
       signal?.throwIfAborted()
       const session = adapters.sessions.get(sessionId)
-      const cwd = session?.header.cwd ? resolveProjectRoot(session.header.cwd) : undefined
+      let headers: Map<string, SessionHeaderLite> | undefined
+      let cwdRaw = session?.header.cwd
+      // 停止子代理后它的 live Session 可能已释放，但 UI 仍在看它的历史。
+      // sessionQuery 同时覆盖 live / persisted header；cwd 与父链都由它兜底。
+      if ((!session || !cwdRaw) && adapters.sessionQuery) {
+        try {
+          headers = new Map((await adapters.sessionQuery.listHeaders(signal)).map((h) => [h.id, h]))
+          cwdRaw = cwdRaw ?? headers.get(sessionId)?.cwd
+        } catch {
+          // 查询失败按原逻辑处理（panel 返回空面板，不抛错阻塞 UI）。
+        }
+      }
+      const cwd = cwdRaw ? resolveProjectRoot(cwdRaw) : undefined
       if (!cwd || !isOrgProject(cwd)) {
         if (method === ORG_PANEL_METHOD) return { ok: true, value: emptyPanelView() }
         if (method === ORG_INBOX_DETAIL_METHOD) return { ok: true, value: null }
         return failure('org/not-project', '当前会话不是 agent-org 项目')
       }
-      const rootId = resolveRootSessionId(adapters, sessionId) ?? sessionId
+      const rootId = resolveRootSessionId(adapters, sessionId, headers) ?? sessionId
       if (method === ORG_INBOX_DETAIL_METHOD) {
         const requestId = fields.requestId
         if (typeof requestId !== 'string' || requestId.length === 0) {

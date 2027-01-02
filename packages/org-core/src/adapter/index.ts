@@ -9,6 +9,7 @@ import { bindStorage, type StorageAdapter } from './storage.js'
 import { bindHooks, type HooksAdapter } from './hooks.js'
 import { bindWorkingDirectory, type WorkingDirectoryAdapter } from './workingDirectory.js'
 import { bindSessions, type SessionsAdapter } from './sessions.js'
+import { bindSessionQuery, type SessionQueryAdapter } from './sessionQuery.js'
 import { bindAgents, type AgentsAdapter } from './agents.js'
 import { bindPermission, type PermissionAdapter } from './permission.js'
 import { bindTokenMeter, type TokenMeterAdapter } from './tokenMeter.js'
@@ -21,6 +22,8 @@ export interface Adapters {
   readonly hooks: HooksAdapter
   readonly workingDirectory: WorkingDirectoryAdapter
   readonly sessions: SessionsAdapter
+  /** DSH sessionQuery（可选；用于 stopped / 非 live 会话的 header 解析）。 */
+  readonly sessionQuery?: SessionQueryAdapter
   readonly agents: AgentsAdapter
   readonly permission: PermissionAdapter
   /** tokenMeter 不存在时（profile 未装）为 undefined。 */
@@ -36,6 +39,7 @@ export function bindAdapters(ctx: unknown): Adapters {
     hooks: bindHooks(ctx),
     workingDirectory: bindWorkingDirectory(ctx),
     sessions: bindSessions(ctx),
+    sessionQuery: bindSessionQuery(ctx),
     agents: bindAgents(ctx),
     permission: bindPermission(ctx),
     tokenMeter: bindTokenMeter(ctx),
@@ -49,6 +53,7 @@ export type { StorageAdapter, StorageDomainHandle } from './storage.js'
 export type { HooksAdapter } from './hooks.js'
 export type { WorkingDirectoryAdapter } from './workingDirectory.js'
 export type { SessionsAdapter, SessionRef, SessionHeaderRef } from './sessions.js'
+export type { SessionQueryAdapter, SessionHeaderLite } from './sessionQuery.js'
 export type { AgentsAdapter } from './agents.js'
 export type { PermissionAdapter } from './permission.js'
 export type { TokenMeterAdapter, TokenUsageBuckets } from './tokenMeter.js'
