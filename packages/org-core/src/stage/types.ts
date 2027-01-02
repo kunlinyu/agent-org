@@ -1,4 +1,19 @@
 // stage/types：阶段状态（AO-002）的类型。事实存于项目 git 的 org/stage.yml。
+export type StageKind =
+  | 'overall-requirements'
+  | 'architecture-module-split'
+  | 'detailed-requirements'
+  | 'delivery'
+  | 'other'
+
+export const STAGE_KINDS: readonly StageKind[] = [
+  'overall-requirements',
+  'architecture-module-split',
+  'detailed-requirements',
+  'delivery',
+  'other',
+]
+
 export interface StageDeliverable {
   /** 负责该交付物的 active 角色槽位 id。 */
   readonly role: string
@@ -12,6 +27,10 @@ export interface StageDeliverable {
 
 export interface StageRecord {
   readonly version: 1
+  /** 阶段类型（默认应走 overall-requirements → architecture-module-split → detailed-requirements → delivery）。 */
+  readonly stageKind?: StageKind
+  /** 派状态：已有一个 overall-requirements 阶段被越过（由 applyStage 维护，入参不要填）。 */
+  readonly overallRequirementsConfirmed?: boolean
   readonly stageId: string
   readonly name: string
   readonly goal: string
@@ -32,6 +51,7 @@ export interface StageRecord {
 
 /** org_apply_stage 入参。 */
 export interface ApplyStageArgs {
+  stageKind?: StageKind
   stageId?: string
   name?: string
   goal?: string

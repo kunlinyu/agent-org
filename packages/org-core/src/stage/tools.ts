@@ -34,11 +34,17 @@ function definitionApplyStage(adapters: Adapters): LocalToolDefinition {
       'Writes org/stage.yml and sends a stage-start message to each active role only (not all roles). ' +
       'Only pm (or root) may call. Every active role needs at least one deliverable; owner must be in activeRoles; ' +
       'confirmedBy must be an answered request id. Re-applying identical content does not re-send messages. ' +
-      'Use org_status.stage to view the current stage.',
+      'Default requirement flow: overall-requirements → architecture-module-split → detailed-requirements → delivery. ' +
+      'arch may only be active after the overall-requirements stage is completed; overall-requirements must not include arch; ' +
+      'architecture-module-split must activate arch with an arch deliverable. Use org_status.stage to view the current stage.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
+        stageKind: {
+          type: 'string',
+          description: 'Stage kind: overall-requirements | architecture-module-split | detailed-requirements | delivery | other. Default flow starts with overall-requirements (pm + prd, no arch).',
+        },
         stageId: { type: 'string', description: 'Slug id, e.g. requirement-collection.' },
         name: { type: 'string', description: 'Human-readable stage name.' },
         goal: { type: 'string', description: 'What this stage is for, in one or two sentences.' },
@@ -68,7 +74,7 @@ function definitionApplyStage(adapters: Adapters): LocalToolDefinition {
           description: 'The answered org_request_user request id confirming this stage with the boss.',
         },
       },
-      required: ['stageId', 'name', 'goal', 'owner', 'activeRoles', 'deliverables', 'exitCriteria', 'confirmedBy'],
+      required: ['stageKind', 'stageId', 'name', 'goal', 'owner', 'activeRoles', 'deliverables', 'exitCriteria', 'confirmedBy'],
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     async execute(args, exec: ToolExec) {

@@ -7,7 +7,7 @@ import { loadLayout } from '../roster/loadLayout.js'
 import type { Layout } from '../roster/layout.js'
 import { RequestStore } from '../requests/store.js'
 import { readStage, writeStage } from './store.js'
-import type { ApplyStageArgs, StageDeliverable, StageRecord } from './types.js'
+import { STAGE_KINDS, type ApplyStageArgs, type StageDeliverable, type StageKind, type StageRecord } from './types.js'
 
 export interface StageApplyResult {
   ok: boolean
@@ -21,8 +21,10 @@ export interface StageApplyResult {
 
 /** bootstrap 后自动发给 PM 的初始任务：起草第一份阶段提案（AO-002）。 */
 export const INITIAL_STAGE_PROMPT =
-  '【项目初始化】请项目经理（pm）起草第一份阶段提案：阶段名称 / 目标、粗粒度里程碑、本阶段 active 角色与各自交付物、退出条件。' +
+  '【项目初始化】请项目经理（pm）起草第一份阶段提案。默认需求分析分三层：整体需求 → 模块拆分需求 → 详细需求。' +
+  '第一个阶段是整体需求（stageKind: overall-requirements，只激活 pm/prd，不含 arch），交付物是 docs/prd.md 的整体需求；' +
   '先通过 org_request_user 请老板确认，再用 org_apply_stage（confirmedBy = 该请示 id）apply。' +
+  '整体需求阶段完成后再提 architecture-module-split 阶段：arch 才能开始需求无关架构（构建 / 工具链 / 依赖等，依据整体需求与已给约束），与模块拆分并行；之后是 detailed-requirements。' +
   '不要等任务卡；active 角色收到阶段启动消息后按自己的交付物主动推进（缺信息用 org_request_user）。'
 
 function stringArray(value: unknown, field: string, requireOne: boolean): string[] {
@@ -56,9 +58,19 @@ function normalizeDeliverables(value: unknown): StageDeliverable[] {
   })
 }
 
+function parseStageKind(value: unknown): StageKind {
+  if (typeof value === 'string' && (STAGE_KINDS as readonly string[]).includes(value)) {
+    return value as StageKind
+  }
+  throw new Error(`stageKind 必须是 ${STAGE_KINDS.join(' / ')} 之一`)
+}
+
 /** 校验阶段记录与当前编制（不访问磁盘）。返回错误列表（空 = 合法）。 */
 export function validateStage(record: StageRecord, layout: Layout): string[] {
   const errors: string[] = []
+  if (record.stageKind !== undefined && !STAGE_KINDS.includes(record.stageKind)) {
+    errors.push(`stageKind 非法: "${String(record.stageKind)}"`)
+  }
   if (!/^[a-z][a-z0-9-]*$/.test(record.stageId)) errors.push(`stageId 非法: "${record.stageId}"`)
   if (!record.name?.trim()) errors.push('name 不能为空')
   if (!record.goal?.trim()) errors.push('goal 不能为空')
@@ -99,7 +111,7 @@ export function validateStage(record: StageRecord, layout: Layout): string[] {
 }
 
 function comparable(record: StageRecord): string {
-  const { appliedAt: _appliedAt, appliedBy: _appliedBy, ...rest } = record
+  const { appliedAt: _appliedAt, appliedBy: _appliedBy, overallRequirementsConfirmed: _confirmed, ...rest } = record
   return JSON.stringify(rest)
 }
 
@@ -143,9 +155,14 @@ export async function applyStage(
   }
   const loaded = loadLayout(ctx.cwd)
   if (!loaded.ok) return { ok: false, error: loaded.error }
+  const stageKind = parseStageKind(args?.stageKind)
+  const previous = readStage(ctx.cwd)
+  // AO-010–012：整体需求阶段完成（被下一阶段越过）之后，才允许 arch 开始架构设计。
+  const overallDone = previous?.overallRequirementsConfirmed === true || previous?.stageKind === 'overall-requirements'
 
   const record: StageRecord = {
     version: 1,
+    stageKind,
     stageId: requireString(args?.stageId, 'stageId'),
     name: requireString(args?.name, 'name'),
     goal: requireString(args?.goal, 'goal'),
@@ -160,6 +177,17 @@ export async function applyStage(
   }
 
   const errors = validateStage(record, loaded.layout)
+  const archInvolved = record.activeRoles.includes('arch') || record.deliverables.some((d) => d.role === 'arch')
+  if (stageKind === 'overall-requirements' && archInvolved) {
+    errors.push('overall-requirements 阶段不能包含 arch（整体需求确认后才能开始架构设计）')
+  }
+  if (archInvolved && !overallDone) {
+    errors.push('架构设计（含需求无关架构）必须在整体需求阶段完成后才能开始：请先 apply stageKind="overall-requirements" 的阶段')
+  }
+  if (stageKind === 'architecture-module-split'
+    && !(record.activeRoles.includes('arch') && record.deliverables.some((d) => d.role === 'arch'))) {
+    errors.push('architecture-module-split 阶段必须激活 arch 并给 arch 至少一项交付物')
+  }
   if (errors.length > 0) return { ok: false, error: `阶段校验失败: ${errors.join('; ')}` }
 
   const request = new RequestStore(ctx.cwd).read(record.confirmedBy)
@@ -168,12 +196,12 @@ export async function applyStage(
     return { ok: false, error: `确认请示 ${record.confirmedBy} 尚未答复/已取消（status=${request.status}），不能 apply 阶段` }
   }
 
-  const previous = readStage(ctx.cwd)
   if (previous !== undefined && comparable(previous) === comparable(record)) {
     return { ok: true, unchanged: true, message: '阶段未变化，未重发通知', notified: [], missing: [], stage: previous }
   }
+  const finalRecord: StageRecord = overallDone ? { ...record, overallRequirementsConfirmed: true } : record
 
-  writeStage(ctx.cwd, record)
+  writeStage(ctx.cwd, finalRecord)
 
   const root = adapters.subagent.rootOf(ctx.callerAgent) as AgentRef
   let rows: Array<{ id: string; path?: string; label?: string }> = []
@@ -184,7 +212,7 @@ export async function applyStage(
   }
   const notified: string[] = []
   const missing: string[] = []
-  for (const role of record.activeRoles) {
+  for (const role of finalRecord.activeRoles) {
     const targetId = sessionOfRole(rows, role)
     if (!targetId) {
       missing.push(role)
@@ -194,7 +222,7 @@ export async function applyStage(
       await adapters.subagent.sendMessage(
         root,
         targetId,
-        [{ type: 'text', text: buildStageKickoff(record, role) }],
+        [{ type: 'text', text: buildStageKickoff(finalRecord, role) }],
         { signal: new AbortController().signal },
       )
       notified.push(role)
@@ -206,10 +234,10 @@ export async function applyStage(
   const tail = missing.length > 0 ? `；未送达 active 角色：${missing.join('、')}` : ''
   return {
     ok: true,
-    message: `阶段已应用：${record.name}（${record.stageId}），已通知 ${notified.length} 个 active 角色${tail}`,
+    message: `阶段已应用：${finalRecord.name}（${finalRecord.stageId}），已通知 ${notified.length} 个 active 角色${tail}`,
     unchanged: false,
     notified,
     missing,
-    stage: record,
+    stage: finalRecord,
   }
 }
