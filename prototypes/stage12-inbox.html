@@ -20,6 +20,12 @@
   .dot.unread { background: #000; }
   .dot.read { background: #fff; }
   .detail { flex: 1; display: flex; flex-direction: column; }
+  .detail-head { border-bottom: 1px solid #000; padding: 10px 16px 9px; }
+  .detail-head .head-top { display: flex; align-items: flex-start; gap: 8px; }
+  .detail-head .status { flex: none; border: 1px solid #000; padding: 0 5px; font-size: 12px; font-weight: bold; }
+  .detail-head .subject { font-size: 15px; font-weight: bold; line-height: 1.4; }
+  .detail-head .meta { color: #555; font-size: 12px; margin-top: 4px; }
+  .detail-head .route { font-size: 12px; margin-top: 4px; }
   .detail-body { padding: 12px 16px; flex: 1; }
   .field { margin-bottom: 6px; }
   .field .k { color: #555; font-size: 12px; }
@@ -43,8 +49,8 @@
 </head>
 <body>
 
-<h1>阶段十二 · Tab 3 收件箱 原型</h1>
-<p class="note">黑白静态，无交互。邮箱式三段：左线程列表 → 右正文 + 回复区。●=未读（加粗）、○=已读。选项为卡片式（仿 ask_user_question）。数据为真实样例。</p>
+<h1>阶段十二 · Tab 3 收件箱 原型 v1.1（加详情头）</h1>
+<p class="note">黑白静态，无交互。邮箱式三段：左线程列表 → 右详情头 + 正文 + 回复区。详情头固定在右侧顶部，不随正文滚动。●=未读（加粗）、○=已读。选项为卡片式（仿 ask_user_question）。数据为真实样例。</p>
 
 <h2>1. 完整界面</h2>
 <div class="mailbox">
@@ -67,10 +73,17 @@
     <div class="merge-bar">合并已选 2 条（成员列表 + 理由）</div>
   </div>
   <div class="detail">
+    <div class="detail-head">
+      <div class="head-top">
+        <span class="status">待回复</span>
+        <span class="subject">生产主干可否强推</span>
+      </div>
+      <div class="meta">来源：rd · 2026-12-10 09:00 · 已等 3 天</div>
+      <div class="meta"><span class="chip">不可逆</span><span class="chip">阻塞</span><span class="chip">花费 ¥500</span></div>
+      <div class="route">回复将交给：rd（答复后唤醒）</div>
+    </div>
     <div class="detail-body">
-      <div class="field"><span class="k">结论</span><br>生产主干可否强推</div>
-      <div class="field"><span class="chip">不可逆</span><span class="chip">阻塞</span></div>
-      <div class="field"><span class="k">来源</span> rd · 2026-12-10 09:00</div>
+      <div class="field"><span class="k">完整正文</span><br>本次发布计划在 12 月 10 日 18:00 后强推主干，请确认是否允许豁免常规评审。</div>
       <div class="events">── events 时间线 ──<br>request →（待回复）</div>
     </div>
     <div class="reply">
