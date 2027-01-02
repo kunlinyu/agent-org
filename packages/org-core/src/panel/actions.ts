@@ -50,6 +50,8 @@ function makeBossContext(
     callerId: rootId,
     callerIsRoot: true,
     callerSlot: ROOT_SLOT,
+    actorLabel: '老板',
+    actorKind: 'boss',
     callerAgent: agent,
     now: () => new Date().toISOString(),
     isSuperiorOf: async () => false,

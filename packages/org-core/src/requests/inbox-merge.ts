@@ -1,9 +1,10 @@
 // requests/inbox-merge：老板把多条可被同一个回答满足的 pending 请示合并答复。
 // 原始请示保留可回溯（各追加一条 answer 事件）；合并成员列表 + 理由 + 回答落 org/merges/<mergeId>.md。
 import { join } from 'node:path'
-import { FrontmatterStore, generateId, type CallerContext } from '../shared/index.js'
-import type { RequestRecord, RequestStatus } from './types.js'
+import { FrontmatterStore, generateId } from '../shared/index.js'
+import type { RequestActorKind, RequestRecord, RequestStatus } from './types.js'
 import { RequestStore } from './store.js'
+import type { RequestContext } from './service.js'
 
 export const INBOX_MERGES_DIR = 'org/merges'
 
@@ -18,6 +19,8 @@ export interface InboxMergeRecord {
   createdAt: string
   /** 操作者槽位（root=hrd）。 */
   by: string
+  /** 操作者类别；合并答复只允许老板本人，因此为 boss。 */
+  actorKind?: RequestActorKind
 }
 
 export class InboxMergeStore extends FrontmatterStore<InboxMergeRecord> {
@@ -62,12 +65,14 @@ export interface MergeInboxResult {
  * 校验全部通过才写文件；已有终态成员 / 原因空 / 少于 2 条都会被拒。
  */
 export async function mergeInboxRequests(
-  ctx: CallerContext,
+  ctx: RequestContext,
   store: RequestStore,
   mergeStore: InboxMergeStore,
   args: MergeInboxArgs,
 ): Promise<MergeInboxResult> {
-  if (!ctx.callerIsRoot) return { ok: false, error: '合并答复仅限老板（root）' }
+  if (!ctx.callerIsRoot || ctx.actorKind !== 'boss') {
+    return { ok: false, error: '请示只能由老板本人（收件箱）合并答复' }
+  }
   const ids = Array.isArray(args?.requestIds) ? args.requestIds : []
   if (ids.length < 2) return { ok: false, error: '合并至少需要 2 条 pending 请示' }
   if (ids.some((id) => typeof id !== 'string' || id.length === 0)) {
@@ -99,7 +104,8 @@ export async function mergeInboxRequests(
       reason,
       answer,
       createdAt: now,
-      by: ctx.callerSlot,
+      by: ctx.actorLabel ?? ctx.callerSlot,
+      actorKind: 'boss',
     })
     for (const record of records) {
       store.write({
@@ -108,7 +114,7 @@ export async function mergeInboxRequests(
         read: true,
         events: [
           ...record.events,
-          { type: 'answer', at: now, answer, by: ctx.callerSlot },
+          { type: 'answer', at: now, answer, by: ctx.actorLabel ?? ctx.callerSlot, actorKind: 'boss' },
         ],
       })
     }

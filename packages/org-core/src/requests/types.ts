@@ -8,6 +8,9 @@ export type RequestStatus = 'pending' | 'answered' | 'canceled'
 /** 请示形式（AO-009）：simple=直接选择题；complex=建议先深谈的复杂沟通。缺省按 simple。 */
 export type RequestForm = 'simple' | 'complex'
 
+/** 操作者类别：boss = 老板本人经收件箱；agent = 任何 agent（不得答复/关闭请示）。 */
+export type RequestActorKind = 'boss' | 'agent'
+
 /** 一条内嵌事件（对应实现方案 §6.1 的 org/request、org/answer、org/cancel）。 */
 export interface RequestEvent {
   readonly type: 'request' | 'answer' | 'cancel'
@@ -21,6 +24,8 @@ export interface RequestEvent {
   readonly answer?: string
   /** answer / cancel：操作者槽位 id。 */
   readonly by?: string
+  /** answer / cancel：操作者类别；只有 'boss' 才是老板本人经收件箱的操作。 */
+  readonly actorKind?: RequestActorKind
   /** cancel：取消原因。 */
   readonly reason?: string
 }
@@ -74,13 +79,13 @@ export interface RequestUserArgs {
   cost?: number
 }
 
-/** org_answer 入参。 */
+/** 老板答复入参（仅收件箱面板内部使用；不再暴露为 agent 工具）。 */
 export interface AnswerArgs {
   requestId: string
   answer: string
 }
 
-/** org_cancel 入参。 */
+/** 老板关闭请示入参（仅收件箱面板内部使用；不再暴露为 agent 工具）。 */
 export interface CancelArgs {
   requestId: string
   reason?: string

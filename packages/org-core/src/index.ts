@@ -1,6 +1,6 @@
 // org-core：Host 插件入口。
 // Step 4：绑定 adapter，并在树根（hrd，新会话启动且 cwd 为 agent-org 项目）时幂等执行 ensureRoster 建树。
-// Step 5：注册请示协议工具 org_request_user / org_answer / org_cancel。
+// Step 5：注册请示协议工具 org_request_user；老板的答复 / 取消 / 合并只走收件箱面板，不向 agent 注册 org_answer / org_cancel。
 // Step 6：注册任务/通信工具 org_assign_task / org_update_task / org_report_parent。
 // Step 7：注册执行者/spec 工具 org_spawn_executor / org_release_executor / org_submit_spec / org_review_spec。
 // Step 8：注册编制/观测/控制/初始化工具。

@@ -1,4 +1,5 @@
-// requests/tools：把请示协议暴露为三个 org_* 工具（手写 ToolDefinition，不依赖 @deepseek-ai/dsh-tools）。
+// requests/tools：把请示协议暴露为两个 org_* 工具（手写 ToolDefinition，不依赖 @deepseek-ai/dsh-tools）。
+// 请示必须由老板本人在收件箱（面板）答复 / 关闭 / 合并；不向 agent 注册 org_answer / org_cancel，避免 HRD/root 代答或自行撤回。
 // 工具回调里从 exec.agent 取调用者，组装 RequestContext 后交给 service。
 import type { Adapters } from '../adapter/index.js'
 import {
@@ -11,9 +12,7 @@ import {
 } from '../shared/index.js'
 import type { DescendantEntry } from '../roster/index.js'
 import { RequestStore } from './store.js'
-import { answerRequest, cancelRequest, requestUser, toToolResult, type RequestContext } from './service.js'
-import type { AnswerArgs, CancelArgs, RequestUserArgs } from './types.js'
-import { resolveResponsibleSessionId } from './wake.js'
+import { requestUser, toToolResult, type RequestContext } from './service.js'
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -52,6 +51,8 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
       'Unified delivery to the boss (org inbox): raise a decision request OR deliver a notice the boss must see ' +
       '(report summary, cost, audit). One request asks exactly one question; leave options empty for a pure notice ' +
       '(the boss acknowledges with an empty answer = "知道了" or asks a follow-up). ' +
+      'Only the human boss may answer, close, or merge a request in the inbox; never answer or cancel it yourself, ' +
+      'and never ask the requester to withdraw or replace an already-submitted request. ' +
       'Non-reversible requests are forced blocking. ' +
       'Anything that needs the boss\'s confirmation, approval, or awareness MUST be submitted through this tool — ' +
       'writing it only in project docs, reporting via org_report_parent, or letting HRD relay does NOT count. ' +
@@ -101,10 +102,8 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
       const ctx = await buildContext(adapters, exec)
       const result = await requestUser(ctx, getStore(ctx.cwd), args as never)
       if (result.ok) {
-        const a = args as RequestUserArgs
         await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
           commit: `org: 请示 ${result.requestId}`,
-          notify: { target: { kind: 'root' }, message: `收到新请示「${a.summary}」（${result.requestId}），请在收件箱裁决` },
         })
       }
       return toToolResult(result)
@@ -112,88 +111,7 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
   }
 }
 
-function definitionAnswer(adapters: Adapters): LocalToolDefinition {
-  return {
-    name: 'org_answer',
-    description:
-      'Answer a pending delivery by its requestId. Only the boss (root) may answer. An empty answer acknowledges ' +
-      'a notice ("知道了"). ' +
-      'Answering an already-settled request returns its current state without rewriting history.',
-    parameters: {
-      type: 'object',
-      additionalProperties: false,
-      properties: {
-        requestId: { type: 'string', description: 'The request id to answer.' },
-        answer: { type: 'string', description: 'The decision answer.' },
-      },
-      required: ['requestId', 'answer'],
-    },
-    output: {
-      schema: OUTPUT_SCHEMA,
-      render: renderJson,
-    },
-    async execute(args, exec) {
-      const ctx = await buildContext(adapters, exec)
-      const result = await answerRequest(ctx, getStore(ctx.cwd), args as never)
-      if (result.ok) {
-        const rec = getStore(ctx.cwd).read(result.requestId!)
-        const targetId = rec ? await resolveResponsibleSessionId(adapters, ctx.callerAgent, rec) : undefined
-        await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
-          commit: `org: 答复 ${result.requestId}`,
-          notify: rec && targetId
-            ? {
-                target: { kind: 'session' as const, id: targetId },
-                message: `你的请示「${rec.summary}」（${rec.requestId}）已被答复：${(args as AnswerArgs).answer}`,
-              }
-            : undefined,
-        })
-      }
-      return toToolResult(result)
-    },
-  }
-}
-
-function definitionCancel(adapters: Adapters): LocalToolDefinition {
-  return {
-    name: 'org_cancel',
-    description:
-      'Cancel a pending decision request by its requestId. Only the requester or their direct supervisor may cancel. ' +
-      'Canceling an already-settled request returns its current state without rewriting history.',
-    parameters: {
-      type: 'object',
-      additionalProperties: false,
-      properties: {
-        requestId: { type: 'string', description: 'The request id to cancel.' },
-        reason: { type: 'string', description: 'Why the request is canceled.' },
-      },
-      required: ['requestId'],
-    },
-    output: {
-      schema: OUTPUT_SCHEMA,
-      render: renderJson,
-    },
-    async execute(args, exec) {
-      const ctx = await buildContext(adapters, exec)
-      const result = await cancelRequest(ctx, getStore(ctx.cwd), args as never)
-      if (result.ok) {
-        const rec = getStore(ctx.cwd).read(result.requestId!)
-        await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, {
-          commit: `org: 取消 ${result.requestId}`,
-          notify: rec
-            ? { target: { kind: 'session' as const, id: rec.originSessionId }, message: `你的请示「${rec.summary}」（${rec.requestId}）已被取消` }
-            : undefined,
-        })
-      }
-      return toToolResult(result)
-    },
-  }
-}
-
-/** 注册三个 org_* 工具；返回 disposers。 */
+/** 只注册一个 org_* 工具：org_request_user。老板的答复/关闭/合并不作为 agent 工具暴露。 */
 export function registerRequestTools(adapters: Adapters): Array<() => void> {
-  return [
-    adapters.hooks.registerTool(definitionRequestUser(adapters)),
-    adapters.hooks.registerTool(definitionAnswer(adapters)),
-    adapters.hooks.registerTool(definitionCancel(adapters)),
-  ]
+  return [adapters.hooks.registerTool(definitionRequestUser(adapters))]
 }

@@ -4,6 +4,7 @@ import { generateId, requireOk, requireString, type CallerContext } from '../sha
 import type {
   AnswerArgs,
   CancelArgs,
+  RequestActorKind,
   RequestEvent,
   RequestRecord,
   RequestUserArgs,
@@ -16,6 +17,10 @@ import { RequestStore } from './store.js'
 export interface RequestContext extends CallerContext {
   /** 判断 callerId 是否是 originSessionId 的直属上级。 */
   isSuperiorOf(callerId: string, originSessionId: string): boolean | Promise<boolean>
+  /** 面板上人类老板操作时的显示署名（仅用于事件 by；不参与权限）。 */
+  actorLabel?: string
+  /** 只有经收件箱面板的老板本人操作才带 actorKind='boss'；agent 无此标记。 */
+  actorKind?: RequestActorKind
 }
 
 /**
@@ -92,7 +97,7 @@ export async function requestUser(
 }
 
 /**
- * org_answer：仅老板（root）可回答；pending → answered。
+ * 老板本人经收件箱（面板）答复；pending → answered。agent 工具不再暴露 org_answer。
  * 幂等：非 pending 的请求回答时返回 already、不重写事件。
  */
 export async function answerRequest(
@@ -105,8 +110,8 @@ export async function answerRequest(
   if (typeof answerRaw !== 'string') throw new Error('answer 必须是字符串')
   // 空回答 = 「知道了」（投递型 ack，Step 31）：统一为显式文本，幂等与事件保持一致。
   const answer = answerRaw.trim() === '' ? '知道了' : answerRaw.trim()
-  if (!ctx.callerIsRoot) {
-    return { ok: false, requestId, error: 'org_answer 仅限老板（root）调用' }
+  if (!ctx.callerIsRoot || ctx.actorKind !== 'boss') {
+    return { ok: false, requestId, error: '请示只能由老板本人（收件箱）答复' }
   }
 
   return store.transact<ServiceResult>(() => {
@@ -126,7 +131,8 @@ export async function answerRequest(
       type: 'answer',
       at: ctx.now(),
       answer,
-      by: ctx.callerSlot,
+      by: ctx.actorLabel ?? ctx.callerSlot,
+      actorKind: 'boss',
     }
     const updated: RequestRecord = {
       ...record,
@@ -140,7 +146,7 @@ export async function answerRequest(
 }
 
 /**
- * org_cancel：发起者本人或直属上级可取消；pending → canceled。
+ * 老板本人经收件箱（面板）关闭请示；pending → canceled。agent 工具不再暴露 org_cancel。
  * 幂等：非 pending 的请求取消时返回 already、不重写事件。
  */
 export async function cancelRequest(
@@ -152,6 +158,9 @@ export async function cancelRequest(
   const reason = args?.reason
   if (reason !== undefined && typeof reason !== 'string') {
     throw new Error('reason 必须是字符串')
+  }
+  if (ctx.actorKind !== 'boss') {
+    return { ok: false, requestId, error: '请示只能由老板本人（收件箱）关闭' }
   }
 
   return store.transact<ServiceResult>(async () => {
@@ -167,15 +176,11 @@ export async function cancelRequest(
         already: record.status === 'answered' ? 'answered' : 'canceled',
       }
     }
-    const isOrigin = record.originSessionId === ctx.callerId
-    const isSuperior = isOrigin ? false : await ctx.isSuperiorOf(ctx.callerId, record.originSessionId)
-    if (!isOrigin && !isSuperior) {
-      return { ok: false, requestId, error: 'org_cancel 仅限发起者本人或其直属上级' }
-    }
     const cancelEvent: RequestEvent = {
       type: 'cancel',
       at: ctx.now(),
-      by: ctx.callerSlot,
+      by: ctx.actorLabel ?? ctx.callerSlot,
+      actorKind: 'boss',
       ...(reason !== undefined ? { reason } : {}),
     }
     const updated: RequestRecord = {

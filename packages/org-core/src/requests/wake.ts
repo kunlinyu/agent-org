@@ -1,4 +1,4 @@
-// requests/wake：回答回流后唤醒发起 agent（org_answer 落盘成功后的 best-effort 副作用）。
+// requests/wake：回答回流后唤醒发起 agent（老板收件箱答复落盘成功后的 best-effort 副作用）。
 // 通道：DSH subagents 服务 host 侧 sendMessage(sender, targetId, content, options)。
 // 契约（0.3.0-rc.4 app.asar 声明）：running 目标下一步收到；idle 目标由此开启新 turn；冷目标在树根下恢复。
 // 注：subagents.prompt 是 @Remote 的浏览器/网关侧接口（需调用方 mint 的 requestId、浏览器 zone 与目标会话访问检查），

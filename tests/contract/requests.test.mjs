@@ -87,7 +87,14 @@ test('answer 流转 pending→answered，重复回答幂等不重写事件', asy
   try {
     const store = new RequestStore(dir)
     const requester = makeCtx({ cwd: dir })
-    const boss = makeCtx({ cwd: dir, callerId: 'session-root', callerIsRoot: true, callerSlot: 'hrd' })
+    const boss = makeCtx({
+      cwd: dir,
+      callerId: 'session-root',
+      callerIsRoot: true,
+      callerSlot: 'hrd',
+      actorKind: 'boss',
+      actorLabel: '老板',
+    })
 
     const created = await requestUser(requester, store, { summary: '选择技术栈' })
     const id = created.requestId
@@ -101,6 +108,8 @@ test('answer 流转 pending→answered，重复回答幂等不重写事件', asy
     assert.strictEqual(rec.events.length, 2)
     assert.strictEqual(rec.events[1].type, 'answer')
     assert.strictEqual(rec.events[1].answer, '用 TypeScript')
+    assert.strictEqual(rec.events[1].by, '老板', '老板本人答复的显示署名')
+    assert.strictEqual(rec.events[1].actorKind, 'boss', '机器可读的老板答复标记')
 
     // 幂等：重复回答返回已答、不追加事件。
     const a2 = await answerRequest(boss, store, { requestId: id, answer: '改用 Go' })
@@ -122,13 +131,29 @@ test('非 root 调用 answer 被拒', async () => {
     const created = await requestUser(requester, store, { summary: 'x' })
     const r = await answerRequest(requester, store, { requestId: created.requestId, answer: 'y' })
     assert.strictEqual(r.ok, false)
-    assert.match(r.error, /仅限老板/)
+    assert.match(r.error, /只能由老板/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
 
-test('cancel 流转 pending→canceled（发起者），重复取消幂等', async () => {
+test('HRD/root 但没有老板 actorKind 仍不能答复（防 HRD 代答）', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const requester = makeCtx({ cwd: dir })
+    const created = await requestUser(requester, store, { summary: 'x' })
+    const hrdRoot = makeCtx({ cwd: dir, callerId: 'session-root', callerIsRoot: true, callerSlot: 'hrd' })
+    const r = await answerRequest(hrdRoot, store, { requestId: created.requestId, answer: '我替你批' })
+    assert.strictEqual(r.ok, false)
+    assert.match(r.error, /只能由老板/)
+    assert.strictEqual(store.read(created.requestId).status, 'pending')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('只有老板（actorKind=boss）可关闭请示；发起者本人也不能自行取消，重复取消幂等', async () => {
   const dir = makeProject()
   try {
     const store = new RequestStore(dir)
@@ -136,15 +161,23 @@ test('cancel 流转 pending→canceled（发起者），重复取消幂等', asy
     const created = await requestUser(requester, store, { summary: 'x' })
     const id = created.requestId
 
-    const c1 = await cancelRequest(requester, store, { requestId: id, reason: '不用问了' })
+    const denied = await cancelRequest(requester, store, { requestId: id, reason: '不用问了' })
+    assert.strictEqual(denied.ok, false)
+    assert.match(denied.error, /只能由老板/)
+    assert.strictEqual(store.read(id).status, 'pending')
+
+    const boss = makeCtx({ cwd: dir, callerId: 'session-root', callerIsRoot: true, callerSlot: 'hrd', actorKind: 'boss', actorLabel: '老板' })
+    const c1 = await cancelRequest(boss, store, { requestId: id, reason: '不用问了' })
     assert.strictEqual(c1.ok, true)
     assert.strictEqual(c1.status, 'canceled')
     let rec = store.read(id)
     assert.strictEqual(rec.status, 'canceled')
     assert.strictEqual(rec.events.length, 2)
     assert.strictEqual(rec.events[1].type, 'cancel')
+    assert.strictEqual(rec.events[1].by, '老板')
+    assert.strictEqual(rec.events[1].actorKind, 'boss')
 
-    const c2 = await cancelRequest(requester, store, { requestId: id })
+    const c2 = await cancelRequest(boss, store, { requestId: id })
     assert.strictEqual(c2.ok, false)
     assert.strictEqual(c2.already, 'canceled')
     rec = store.read(id)
@@ -154,7 +187,7 @@ test('cancel 流转 pending→canceled（发起者），重复取消幂等', asy
   }
 })
 
-test('直属上级可取消，非发起者且非上级被拒', async () => {
+test('直属上级也不能取消请示（只有老板本人可关闭）', async () => {
   const dir = makeProject()
   try {
     const store = new RequestStore(dir)
@@ -162,7 +195,7 @@ test('直属上级可取消，非发起者且非上级被拒', async () => {
     const created = await requestUser(requester, store, { summary: 'x' })
     const id = created.requestId
 
-    // 上级（isSuperiorOf 返回 true）可取消。
+    // 上级即使 isSuperiorOf 为 true，也不是老板 → 拒绝。
     const superior = makeCtx({
       cwd: dir,
       callerId: 'session-rd',
@@ -170,14 +203,9 @@ test('直属上级可取消，非发起者且非上级被拒', async () => {
       isSuperiorOf: async (cid, oid) => cid === 'session-rd' && oid === 'session-arch',
     })
     const bySuperior = await cancelRequest(superior, store, { requestId: id })
-    assert.strictEqual(bySuperior.ok, true)
-
-    // 重新发起，非上级被拒。
-    const created2 = await requestUser(requester, store, { summary: 'y' })
-    const stranger = makeCtx({ cwd: dir, callerId: 'session-pm', callerSlot: 'pm' })
-    const denied = await cancelRequest(stranger, store, { requestId: created2.requestId })
-    assert.strictEqual(denied.ok, false)
-    assert.match(denied.error, /仅限发起者本人或其直属上级/)
+    assert.strictEqual(bySuperior.ok, false)
+    assert.match(bySuperior.error, /只能由老板/)
+    assert.strictEqual(store.read(id).status, 'pending')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -187,11 +215,11 @@ test('answer/cancel 不存在的请求返回 error', async () => {
   const dir = makeProject()
   try {
     const store = new RequestStore(dir)
-    const boss = makeCtx({ cwd: dir, callerIsRoot: true })
+    const boss = makeCtx({ cwd: dir, callerIsRoot: true, actorKind: 'boss' })
     const a = await answerRequest(boss, store, { requestId: 'req-nope', answer: 'x' })
     assert.strictEqual(a.ok, false)
     assert.match(a.error, /不存在/)
-    const c = await cancelRequest(makeCtx({ cwd: dir }), store, { requestId: 'req-nope' })
+    const c = await cancelRequest(boss, store, { requestId: 'req-nope' })
     assert.strictEqual(c.ok, false)
     assert.match(c.error, /不存在/)
   } finally {
@@ -219,8 +247,8 @@ test('toToolResult：幂等命中返回结构化结果，不抛错', () => {
 
 test('toToolResult：真实失败抛错，正常结果不抛', () => {
   assert.throws(
-    () => toToolResult({ ok: false, requestId: 'req-x', error: 'org_answer 仅限老板（root）调用' }),
-    /仅限老板/,
+    () => toToolResult({ ok: false, requestId: 'req-x', error: '请示只能由老板本人（收件箱）答复' }),
+    /只能由老板/,
   )
   assert.deepStrictEqual(toToolResult({ ok: true, requestId: 'req-x', status: 'pending' }), {
     requestId: 'req-x',
@@ -249,7 +277,7 @@ test('空回答归一化为「知道了」（投递型 ack，options 空）', as
   try {
     const store = new RequestStore(dir)
     const requester = makeCtx({ cwd: dir })
-    const boss = makeCtx({ cwd: dir, callerId: 'session-root', callerIsRoot: true, callerSlot: 'hrd' })
+    const boss = makeCtx({ cwd: dir, callerId: 'session-root', callerIsRoot: true, callerSlot: 'hrd', actorKind: 'boss' })
     // options 空 = 纯知悉投递（报告/成本/审计摘要）。
     const created = await requestUser(requester, store, { summary: '本周成本：工时 120 分钟' })
     assert.strictEqual(created.ok, true)
@@ -362,4 +390,18 @@ test('AO-009：org_request_user 说明与 PRD 规则要求先判断 simple / com
   )
   assert.ok(prd.includes('form: complex'), 'PRD 规则应说明复杂沟通用 complex')
   assert.ok(prd.includes('先深谈（推荐）'), 'PRD 规则应提到深谈入口')
+})
+
+test('老板专属：agent 工具不再注册 org_answer / org_cancel（请示只能由老板在收件箱处置）', () => {
+  const defs = []
+  registerRequestTools({
+    hooks: { registerTool: (def) => { defs.push(def); return () => {} } },
+  })
+  const names = defs.map((d) => d.name)
+  assert.deepStrictEqual(names, ['org_request_user'], 'agent 只能提请示，不能答复或关闭')
+  assert.ok(!names.includes('org_answer'), 'HRD/root 等任何 agent 都不应拿到可代答的 org_answer 工具')
+  assert.ok(!names.includes('org_cancel'), '发起者/上级也不应拿到可自行关闭请示的 org_cancel 工具')
+  const desc = defs[0].description
+  assert.match(desc, /Only the human boss may answer, close, or merge/)
+  assert.match(desc, /never answer or cancel it yourself/)
 })

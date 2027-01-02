@@ -84,7 +84,7 @@ function architectureArgs(confirmedBy, overrides = {}) {
 async function makeConfirmedRequest(cwd) {
   const store = new RequestStore(cwd)
   const created = await requestUser(makeCtx(cwd), store, { summary: '阶段提案确认', detail: '阶段提案' })
-  const boss = makeCtx(cwd, 'hrd', true)
+  const boss = { ...makeCtx(cwd, 'hrd', true), actorKind: 'boss', actorLabel: '老板' }
   await answerRequest(boss, store, { requestId: created.requestId, answer: '批准，按提案推进' })
   return created.requestId
 }
@@ -216,6 +216,28 @@ test('AO-002：validateStage / buildStageKickoff 纯函数', () => {
   assert.ok(text.includes('退出条件'))
 })
 
+test('老板专属：没有 actorKind=boss 的 answered 请示不能作为阶段确认（旧 hrd 代答不算）', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'org-stage-legacy-answer-'))
+  try {
+    const store = new RequestStore(dir)
+    const created = await requestUser(makeCtx(dir), store, { summary: '阶段提案确认' })
+    const rec = store.read(created.requestId)
+    // 模拟修复前的 hrd 代答记录：status=answered 但 answer 没有老板 actorKind。
+    store.write({
+      ...rec,
+      status: 'answered',
+      read: true,
+      events: [...rec.events, { type: 'answer', at: CREATED, answer: '同意', by: 'hrd' }],
+    })
+    const res = await applyStage(makeCtx(dir), makeAdapters(), overallArgs(created.requestId))
+    assert.strictEqual(res.ok, false)
+    assert.match(res.error, /老板本人/)
+    assert.strictEqual(readStage(dir), undefined, '无效确认不得写 org/stage.yml')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('AO-001：全局规范写入 HRD 直做 / 转交的分工标准与阶段启动例外', () => {
   const rules = readFileSync(
     new URL('../../packages/org-core/templates/team-repo/rules/global.md', import.meta.url),
@@ -225,6 +247,7 @@ test('AO-001：全局规范写入 HRD 直做 / 转交的分工标准与阶段启
   assert.ok(rules.includes('必须转交职责 owner'))
   assert.ok(rules.includes('拿不准'))
   assert.ok(rules.includes('org_status.stage'), '空闲静默规则应有阶段启动例外')
+  assert.ok(rules.includes('请示只能由**老板本人（人类）**处置'), '全局规范应有老板专属处置答复/关闭')
 })
 
 test('AO-010–012：arch/PRD 规则与 PRD 模板写明需求三层与架构门禁', () => {

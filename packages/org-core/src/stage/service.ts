@@ -195,6 +195,13 @@ export async function applyStage(
   if (request.status !== 'answered') {
     return { ok: false, error: `确认请示 ${record.confirmedBy} 尚未答复/已取消（status=${request.status}），不能 apply 阶段` }
   }
+  const answerEvent = [...request.events].reverse().find((e) => e.type === 'answer')
+  if (answerEvent?.actorKind !== 'boss') {
+    return {
+      ok: false,
+      error: `确认请示 ${record.confirmedBy} 没有老板本人经收件箱的答复（旧格式 / agent 代答不算），不能 apply 阶段`,
+    }
+  }
 
   if (previous !== undefined && comparable(previous) === comparable(record)) {
     return { ok: true, unchanged: true, message: '阶段未变化，未重发通知', notified: [], missing: [], stage: previous }

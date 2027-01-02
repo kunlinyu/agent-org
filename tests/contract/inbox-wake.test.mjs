@@ -84,7 +84,8 @@ test('wake：首答落盘 1 条 answer 事件并经 sendMessage 唤醒 originSes
     assert.strictEqual(rec.events.length, 2, '只追加 1 条 answer 事件')
     assert.strictEqual(rec.events[1].type, 'answer')
     assert.strictEqual(rec.events[1].answer, '同意方案 A')
-    assert.strictEqual(rec.events[1].by, 'hrd')
+    assert.strictEqual(rec.events[1].by, '老板', '面板老板答复应署名为老板')
+    assert.strictEqual(rec.events[1].actorKind, 'boss')
 
     assert.strictEqual(rig.sent.length, 1, '首答唤醒恰好 1 次')
     assert.strictEqual(rig.sent[0].targetId, 'session-origin-1', '唤醒目标 = originSessionId')
