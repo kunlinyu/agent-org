@@ -263,3 +263,18 @@ test('AO-010–012：arch/PRD 规则与 PRD 模板写明需求三层与架构门
   assert.ok(doc.includes('L2 模块拆分需求'))
   assert.ok(doc.includes('L3 详细需求'))
 })
+
+test('面向老板：团队规则模板不泄露 AO 内部反馈编号，并写明业务语言约束', () => {
+  for (const rel of ['rules/global.md', 'rules/roles/arch.md', 'rules/roles/compliance.md']) {
+    const text = readFileSync(
+      new URL(`../../packages/org-core/templates/team-repo/${rel}`, import.meta.url),
+      'utf8',
+    )
+    assert.doesNotMatch(text, /AO-\d/, `${rel} 不应把内部反馈编号带进角色规范`)
+  }
+  const global = readFileSync(
+    new URL('../../packages/org-core/templates/team-repo/rules/global.md', import.meta.url),
+    'utf8',
+  )
+  assert.ok(global.includes('不要出现内部编号（如 AO-xxx、Step N、ORG-xx、§N）'))
+})
