@@ -248,6 +248,8 @@ test('AO-001：全局规范写入 HRD 直做 / 转交的分工标准与阶段启
   assert.ok(rules.includes('拿不准'))
   assert.ok(rules.includes('org_status.stage'), '空闲静默规则应有阶段启动例外')
   assert.ok(rules.includes('请示只能由**老板本人（人类）**处置'), '全局规范应有老板专属处置答复/关闭')
+  assert.ok(rules.includes('**汇报与请示要短**'), '全局规范应有汇报/请示长度约束')
+  assert.ok(rules.includes('summary` ≤ 60 字'), '全局规范应有给老板的请示推荐长度')
 })
 
 test('AO-010–012：arch/PRD 规则与 PRD 模板写明需求三层与架构门禁', () => {

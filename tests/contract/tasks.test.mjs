@@ -221,3 +221,32 @@ test('org_report_parent 落 reports/<taskId>/<reportId>.md，目标=创建者', 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('短汇报：org_report_parent conclusion / blocking 最多 120 字，超限拒绝', async () => {
+  const dir = makeProject()
+  try {
+    const taskStore = new TaskStore(dir)
+    const reportStore = new ReportStore(dir)
+    const rd = makeCtx({ cwd: dir })
+    const executor = makeCtx({ cwd: dir, callerId: 'session-exec', callerSlot: 'executor' })
+    await assignTask(rd, taskStore, { taskId: 'task-9', type: 'dev', goal: 'x', acceptanceCriteria: 'y' })
+
+    await assert.rejects(
+      () => reportParent(executor, taskStore, reportStore, { taskId: 'task-9', conclusion: '字'.repeat(121) }),
+      /conclusion 最多 120/,
+    )
+    await assert.rejects(
+      () => reportParent(executor, taskStore, reportStore, { taskId: 'task-9', conclusion: 'ok', blocking: '字'.repeat(121) }),
+      /blocking 最多 120/,
+    )
+
+    const ok = await reportParent(executor, taskStore, reportStore, {
+      taskId: 'task-9',
+      conclusion: '字'.repeat(120),
+      blocking: '字'.repeat(120),
+    })
+    assert.strictEqual(ok.ok, true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

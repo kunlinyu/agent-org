@@ -13,6 +13,17 @@ import type {
 } from './types.js'
 import { RequestStore } from './store.js'
 
+/** 硬上限（字符数，按 Unicode code point 计）；建议目标更短，见 team-repo global 规则第 10 条。 */
+export const REQUEST_TEXT_LIMITS = {
+  summary: 80,
+  detail: 1500,
+  option: 120,
+} as const
+
+function charCount(value: string): number {
+  return Array.from(value).length
+}
+
 /** 工具调用上下文（由 tools.ts 从 DSH 运行时组装）。 */
 export interface RequestContext extends CallerContext {
   /** 判断 callerId 是否是 originSessionId 的直属上级。 */
@@ -33,9 +44,15 @@ export async function requestUser(
   args: RequestUserArgs,
 ): Promise<ServiceResult> {
   const summary = requireString(args?.summary, 'summary')
+  if (charCount(summary) > REQUEST_TEXT_LIMITS.summary) {
+    throw new Error(`summary 最多 ${REQUEST_TEXT_LIMITS.summary} 字（当前 ${charCount(summary)} 字）：只写一句结论，详细背景放 detail / 文档`)
+  }
   const detailRaw = args?.detail
   if (detailRaw !== undefined && typeof detailRaw !== 'string') throw new Error('detail 必须是字符串')
   const detail = detailRaw?.trim()
+  if (detail !== undefined && charCount(detail) > REQUEST_TEXT_LIMITS.detail) {
+    throw new Error(`detail 最多 ${REQUEST_TEXT_LIMITS.detail} 字（当前 ${charCount(detail)} 字）：只写老板决策所需信息，完整方案放文档`)
+  }
   const responsibleRaw = args?.responsibleSlot
   if (responsibleRaw !== undefined && (typeof responsibleRaw !== 'string' || responsibleRaw.trim() === '')) {
     throw new Error('responsibleSlot 必须是非空字符串')
@@ -48,6 +65,10 @@ export async function requestUser(
   const options = args?.options ?? []
   if (!Array.isArray(options) || options.some((o) => typeof o !== 'string')) {
     throw new Error('options 必须是字符串数组')
+  }
+  const longOption = options.findIndex((o) => charCount(o) > REQUEST_TEXT_LIMITS.option)
+  if (longOption !== -1) {
+    throw new Error(`options[${longOption}] 最多 ${REQUEST_TEXT_LIMITS.option} 字（当前 ${charCount(options[longOption])} 字）：一个选项用一句话说明含义与代价`)
   }
   const recommendation = args?.recommendation
   if (recommendation !== undefined && typeof recommendation !== 'string') {

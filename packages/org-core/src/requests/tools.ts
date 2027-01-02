@@ -65,15 +65,18 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
       'Classify the ask with form before submitting: form="simple" (default) for a direct question; ' +
       'form="complex" for an open-ended discussion that needs back-and-forth — keep summary to the overall theme, ' +
       'put the background in detail, and let the inbox show a prominent "先深谈（推荐）" option that opens 深谈. ' +
-      'Do not force a quick vote on a complex topic.',
+      'Do not force a quick vote on a complex topic. ' +
+      'Brevity budget: summary <= 60 characters (hard max 80), detail <= 600 characters (hard max 1500), ' +
+      'each option <= 80 characters (hard max 120). Put the full plan in project docs and link the file; ' +
+      'do not paste the whole document or narrate tool calls.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        summary: { type: 'string', description: 'One-line conclusion of the matter.' },
+        summary: { type: 'string', description: 'One-line conclusion of the matter. Target <= 60 characters; hard max 80.' },
         detail: {
           type: 'string',
-          description: 'Full context for an informed decision: background, proposal, trade-offs, what exactly must be confirmed. Shown in the inbox detail.',
+          description: 'Only what the boss needs to decide: background, proposal, trade-offs, exact question. Target <= 600 characters, hard max 1500. Link project docs instead of pasting a full plan.',
         },
         responsibleSlot: {
           type: 'string',
@@ -86,7 +89,7 @@ function definitionRequestUser(adapters: Adapters): LocalToolDefinition {
         options: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Choices the boss can select among. Empty = a pure notice (no decision needed).',
+          description: 'Choices the boss can select among. Empty = a pure notice (no decision needed). For a simple choice give 4-8 options; each one sentence, target <= 80 chars (hard max 120), with meaning + cost/impact.',
         },
         recommendation: { type: 'string', description: 'Your recommended choice.' },
         reversible: { type: 'boolean', description: 'Whether the decision is reversible; defaults to true.' },

@@ -405,3 +405,41 @@ test('老板专属：agent 工具不再注册 org_answer / org_cancel（请示�
   assert.match(desc, /Only the human boss may answer, close, or merge/)
   assert.match(desc, /never answer or cancel it yourself/)
 })
+
+test('短汇报：org_request_user 硬上限 summary 80 / detail 1500 / option 120 字，超限拒绝', async () => {
+  const dir = makeProject()
+  try {
+    const store = new RequestStore(dir)
+    const ctx = makeCtx({ cwd: dir })
+    await assert.rejects(
+      () => requestUser(ctx, store, { summary: '字'.repeat(81) }),
+      /summary 最多 80/,
+    )
+    await assert.rejects(
+      () => requestUser(ctx, store, { summary: 'x', detail: '字'.repeat(1501) }),
+      /detail 最多 1500/,
+    )
+    await assert.rejects(
+      () => requestUser(ctx, store, { summary: 'x', options: ['字'.repeat(121)] }),
+      /最多 120/,
+    )
+
+    // 边界值允许；规则里的推荐目标比硬上限更短。
+    const ok = await requestUser(ctx, store, {
+      summary: '字'.repeat(80),
+      detail: '字'.repeat(1500),
+      options: ['字'.repeat(120)],
+    })
+    assert.strictEqual(ok.ok, true)
+
+    const defs = []
+    registerRequestTools({ hooks: { registerTool: (def) => { defs.push(def); return () => {} } } })
+    const def = defs.find((d) => d.name === 'org_request_user')
+    assert.match(def.description, /hard max 80/)
+    assert.match(def.description, /hard max 1500/)
+    assert.match(def.description, /hard max 120/)
+    assert.match(def.description, /Brevity budget/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

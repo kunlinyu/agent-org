@@ -210,6 +210,13 @@ export async function reportParent(
 ): Promise<ServiceResult> {
   const taskId = requireString(args?.taskId, 'taskId')
   const conclusion = requireString(args?.conclusion, 'conclusion')
+  if (Array.from(conclusion).length > 120) {
+    throw new Error(`conclusion 最多 120 字（当前 ${Array.from(conclusion).length} 字）：只写一句结论，细节放文档 / 汇报文件`)
+  }
+  const blocking = optionalString(args?.blocking, 'blocking')
+  if (blocking !== undefined && Array.from(blocking).length > 120) {
+    throw new Error(`blocking 最多 120 字（当前 ${Array.from(blocking).length} 字）：只写阻塞点 / 需要上级做什么`)
+  }
 
   return taskStore.transact<ServiceResult>(() => {
     const task = taskStore.read(taskId)
@@ -231,9 +238,7 @@ export async function reportParent(
         ? { status: optionalString(args?.status, 'status') }
         : {}),
       conclusion,
-      ...(optionalString(args?.blocking, 'blocking') !== undefined
-        ? { blocking: optionalString(args?.blocking, 'blocking') }
-        : {}),
+      ...(blocking !== undefined ? { blocking } : {}),
       createdAt: ctx.now(),
     }
     reportStore.write(record)

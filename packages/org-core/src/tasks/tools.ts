@@ -109,15 +109,17 @@ function definitionReportParent(adapters: Adapters): LocalToolDefinition {
     description:
       'Report to your direct supervisor (the task creator). The report target must equal the task creator. ' +
       'This is task-level feedback to your supervisor, NOT a channel to the boss: anything needing the boss\'s ' +
-      'confirmation, approval, or awareness must go through org_request_user (the inbox is the only boss-facing channel).',
+      'confirmation, approval, or awareness must go through org_request_user (the inbox is the only boss-facing channel). ' +
+      'Keep it short: conclusion <= 120 characters, blocking <= 120 characters. Write only the conclusion, blocker, ' +
+      'and what the supervisor must do; do not narrate process, tool calls, arguments, or return values.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
         taskId: { type: 'string', description: 'Task id the report is about.' },
-        conclusion: { type: 'string', description: 'One-line conclusion.' },
+        conclusion: { type: 'string', description: 'One-line conclusion, max 120 chars. No process narration; details belong in docs.' },
         status: { type: 'string', description: 'Task status.' },
-        blocking: { type: 'string', description: 'Blocking issue, if any.' },
+        blocking: { type: 'string', description: 'Blocking issue or what the supervisor must do, max 120 chars.' },
         target: {
           type: 'string',
           description: 'Report recipient; defaults to the task creator, anything else is rejected.',
