@@ -25,6 +25,10 @@
   .detail-head .status { flex: none; border: 1px solid #000; padding: 0 5px; font-size: 12px; font-weight: bold; }
   .detail-head .subject { font-size: 15px; font-weight: bold; line-height: 1.4; }
   .detail-head .meta { color: #555; font-size: 12px; margin-top: 4px; }
+  .detail-head .from { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin-top: 5px; }
+  .detail-head .from-tag { flex: none; background: #000; color: #fff; font-size: 11px; line-height: 18px; padding: 0 5px; font-weight: bold; }
+  .detail-head .from-slot { font-size: 16px; font-weight: bold; line-height: 1.3; }
+  .detail-head .from-time { font-size: 12px; color: #555; }
   .detail-head .route { font-size: 12px; margin-top: 4px; }
   .detail-body { padding: 12px 16px; flex: 1; }
   .field { margin-bottom: 6px; }
@@ -49,7 +53,7 @@
 </head>
 <body>
 
-<h1>阶段十二 · Tab 3 收件箱 原型 v1.1（加详情头）</h1>
+<h1>阶段十二 · Tab 3 收件箱 原型 v1.2（加详情头；来源提权）</h1>
 <p class="note">黑白静态，无交互。邮箱式三段：左线程列表 → 右详情头 + 正文 + 回复区。详情头固定在右侧顶部，不随正文滚动。●=未读（加粗）、○=已读。选项为卡片式（仿 ask_user_question）。数据为真实样例。</p>
 
 <h2>1. 完整界面</h2>
@@ -78,7 +82,11 @@
         <span class="status">待回复</span>
         <span class="subject">生产主干可否强推</span>
       </div>
-      <div class="meta">来源：rd · 2026-12-10 09:00 · 已等 3 天</div>
+      <div class="from">
+        <span class="from-tag">来源</span>
+        <span class="from-slot">rd</span>
+        <span class="from-time">2026-12-10 09:00 · 已等 3 天</span>
+      </div>
       <div class="meta"><span class="chip">不可逆</span><span class="chip">阻塞</span><span class="chip">花费 ¥500</span></div>
       <div class="route">回复将交给：rd（答复后唤醒）</div>
     </div>
