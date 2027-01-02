@@ -20,6 +20,11 @@ export interface ProposeRosterArgs {
   apply?: boolean
 }
 
+/** org_start_roster 入参（两段式：不传 confirm 只回预览；confirm=true 才真正拉起集群）。 */
+export interface StartRosterArgs {
+  confirm?: boolean
+}
+
 /** 编制草案（org/roster-proposed.yml）。 */
 export interface RosterProposal {
   add: Slot[]

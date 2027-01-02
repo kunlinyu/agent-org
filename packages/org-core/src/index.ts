@@ -1,11 +1,10 @@
 // org-core：Host 插件入口。
-// Step 4：绑定 adapter，并在树根（hrd，新会话启动且 cwd 为 agent-org 项目）时幂等执行 ensureRoster 建树。
+// Step 4：绑定 adapter；常驻集群由 HRD 判断时机后显式调用 org_start_roster（或新项目 org_bootstrap）启动。
 // Step 5：注册请示协议工具 org_request_user；老板的答复 / 取消 / 合并只走收件箱面板，不向 agent 注册 org_answer / org_cancel。
 // Step 6：注册任务/通信工具 org_assign_task / org_update_task / org_report_parent。
 // Step 7：注册执行者/spec 工具 org_spawn_executor / org_release_executor / org_submit_spec / org_review_spec。
 // Step 8：注册编制/观测/控制/初始化工具。
 import { bindAdapters, type Adapters } from './adapter/index.js'
-import { attachDeferredRosterTrigger, ensureRoster, loadLayout } from './roster/index.js'
 import { registerRequestTools } from './requests/index.js'
 import { registerTaskTools } from './tasks/index.js'
 import { registerExecutorTools } from './executors/index.js'
@@ -14,13 +13,11 @@ import { registerRequirementTools } from './requirements/index.js'
 import { registerTodoTools } from './todos/index.js'
 import { registerMergeTools } from './merge/index.js'
 import { bindGates } from './gates/index.js'
-import { startClock, registerClockTools, markSyncedLayout, readLayoutText } from './clock/index.js'
-import { isOrgProject } from './shared/index.js'
+import { registerClockTools } from './clock/index.js'
 import { registerInitSkill, type SkillRegistry } from './init/skill.js'
 import { registerRuleTools } from './rules/tools.js'
 import { registerDiscussionTools } from './discussion/tools.js'
 import { registerOrgPanelChannel } from './panel/channel.js'
-import type { AgentRef } from './adapter/types.js'
 import { registerStageTools } from './stage/index.js'
 
 /** 声明 org-core 依赖的 Host Service（Cordis 依赖注入）。 */
@@ -56,35 +53,4 @@ export function apply(ctx: unknown, _config: unknown): void {
   bindGates(adapters)
   // Host→Client 面板投影（Step 44 返工）：connection.rpc 纯内存出口，不写快照文件。
   registerOrgPanelChannel(ctx, adapters)
-  const trigger = async (root: AgentRef, cwd: string): Promise<void> => {
-    try {
-      const loaded = loadLayout(cwd)
-      if (!loaded.ok) {
-        console.error('[org-core] layout.yml 无效，跳过建树:', loaded.error)
-        return
-      }
-      const result = await ensureRoster(adapters, root, loaded.layout, cwd)
-      if (result.errors.length > 0) {
-        console.error('[org-core] ensureRoster 被拦截:', result.errors.join('; '))
-        return
-      }
-      if (result.spawned.length > 0) {
-        console.log(`[org-core] ensureRoster 建树（来源=${loaded.source}）:`, result.spawned.join(', '))
-      }
-      // Step 11：同步编制快照 + 启动停滞/静默/漂移检测（timer + session/event）。
-      markSyncedLayout(readLayoutText(cwd))
-      startClock(adapters, root, cwd)
-    } catch (err) {
-      console.error('[org-core] ensureRoster 失败:', err)
-    }
-  }
-
-  // 启动时机（选项 B）：agent/created 不再立即建树。之前一打开 session 就 spawn 全部常驻角色：
-  // ensureRoster 的 startActivation 带 prompt，会被当作初始任务唤醒每个角色。
-  // 现在等该 root 的第一条直接用户消息到达后，才触发一次 ensureRoster。
-  attachDeferredRosterTrigger(adapters.projection.onSessionEvent, {
-    getAgent: (id) => adapters.agents.get(id),
-    isOrgProject,
-    trigger,
-  })
 }

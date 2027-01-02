@@ -9,7 +9,7 @@ import {
   type LocalToolDefinition,
   type ToolExec,
 } from '../shared/index.js'
-import { bootstrap, costReport, pause, proposeRoster, resume, status, type OpsContext } from './service.js'
+import { bootstrap, costReport, pause, proposeRoster, resume, startRoster, status, type OpsContext } from './service.js'
 import type { BootstrapArgs, ServiceResult, ToolResult } from './types.js'
 
 const OUTPUT_SCHEMA = outputSchema({ preview: { type: 'string' }, data: { type: 'object', additionalProperties: true } })
@@ -47,7 +47,8 @@ function definitionBootstrap(adapters: Adapters): LocalToolDefinition {
   return {
     name: 'org_bootstrap',
     description:
-      'Initialize an agent-org project: clone project/team-norms repos, or expand local templates (roles seed), then write org/layout.yml and directory skeleton. Only root, only when not yet initialized.',
+      'Initialize an agent-org project: clone project/team-norms repos, or expand local templates (roles seed), then write org/layout.yml and directory skeleton. It immediately starts the whole cluster (all resident roles) and asks PM to draft the first stage proposal. Only root, only when not yet initialized. ' +
+      'Do not call just because a user message arrived: judge the boss intent first. If the boss asked for preliminary work (a branch, analysis, a discussion) before starting the cluster, finish that work first, then ask the boss via org_request_user whether to initialize the whole cluster. If the boss already explicitly asked to initialize now, proceed.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -62,6 +63,27 @@ function definitionBootstrap(adapters: Adapters): LocalToolDefinition {
       const r = await bootstrap(ctx, adapters, (args ?? {}) as BootstrapArgs)
       if (r.ok) await applyWriteEffects(adapters, ctx.callerAgent, ctx.cwd, { commit: 'org: bootstrap 初始化' })
       return toToolResult(r)
+    },
+  }
+}
+
+function definitionStartRoster(adapters: Adapters): LocalToolDefinition {
+  return {
+    name: 'org_start_roster',
+    description:
+      'Explicitly start the full resident agent cluster for an already initialized agent-org project: spawn all missing roles from org/layout.yml, start health monitoring, and (if no stage exists) ask PM to draft the first stage proposal. Only root. ' +
+      'Do NOT call just because a user message arrived. Judge the boss intent: if the boss only asked for preliminary work, finish that first; when appropriate, ask the boss via org_request_user whether to initialize the whole cluster and call with confirm=true only after the boss agrees (or when the boss already explicitly authorized it). Without confirm=true it only returns a preview and spawns nothing.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        confirm: { type: 'boolean', description: 'true executes the start after the boss has agreed; otherwise only return the preview.' },
+      },
+    },
+    output: { schema: OUTPUT_SCHEMA, render: renderJson },
+    async execute(args, exec) {
+      const ctx = await buildContext(adapters, exec)
+      return toToolResult(await startRoster(ctx, adapters, args as never))
     },
   }
 }
@@ -163,6 +185,7 @@ function definitionResume(adapters: Adapters): LocalToolDefinition {
 export function registerOpsTools(adapters: Adapters): Array<() => void> {
   return [
     adapters.hooks.registerTool(definitionBootstrap(adapters)),
+    adapters.hooks.registerTool(definitionStartRoster(adapters)),
     adapters.hooks.registerTool(definitionProposeRoster(adapters)),
     adapters.hooks.registerTool(definitionStatus(adapters)),
     adapters.hooks.registerTool(definitionCostReport(adapters)),

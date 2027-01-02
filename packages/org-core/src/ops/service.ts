@@ -15,7 +15,7 @@ import {
 } from '../roster/index.js'
 import { getRosterHandle } from '../roster/handles.js'
 import { scanTaskRecords } from '../projections/scan.js'
-import { markSyncedLayout, readLayoutText } from '../clock/index.js'
+import { markSyncedLayout, readLayoutText, startClock } from '../clock/index.js'
 import { collectAgentTokenUsages, computeCostReport, type AgentTokenUsage } from '../cost/index.js'
 import { bootstrapProject, isBootstrapped, readLayout, readProposal, writeLayout, writeProposal } from './store.js'
 import { expandTemplate, TEAM_REPO_DIR, type ExpandResult } from '../templates/index.js'
@@ -29,6 +29,7 @@ import type {
   ResumeArgs,
   RosterProposal,
   ServiceResult,
+  StartRosterArgs,
 } from './types.js'
 
 /** 工具调用上下文。 */
@@ -131,6 +132,62 @@ export async function bootstrap(
     args.teamRepo ? 'clone 团队规范仓库' : '展开团队规范模板（roles seed）',
   ]
   return { ok: true, message: `已初始化：${parts.join(' + ')}${spawnNote}` }
+}
+
+/**
+ * org_start_roster：显式启动整个常驻集群（两段式）。
+ * 必须在 HRD 判断老板当前意图、并得到老板同意后才 confirm；首条用户消息不再自动调用。
+ */
+export async function startRoster(
+  ctx: OpsContext,
+  adapters: Adapters,
+  args: StartRosterArgs,
+): Promise<ServiceResult> {
+  if (!ctx.callerIsRoot) return { ok: false, error: 'org_start_roster 仅限 root' }
+  const loaded = loadLayout(ctx.cwd)
+  if (!loaded.ok) return { ok: false, error: `layout.yml 不可用: ${loaded.error}` }
+  if (args?.confirm !== true) {
+    const names = loaded.layout.slots.map((s) => `${s.role}（${s.id}）`).join('、')
+    return {
+      ok: true,
+      message: '请确认是否初始化整个集群',
+      preview:
+        `将按 org/layout.yml 启动 ${loaded.layout.slots.length} 个常驻角色：${names}。` +
+        '会立即唤醒这些角色并开启健康监测；重复调用只补齐缺失角色。' +
+        '若老板尚未明确同意，请先向老板说明并确认；确认后再次调用并传 confirm=true 执行。',
+    }
+  }
+  const root = adapters.subagent.rootOf(ctx.callerAgent)
+  const roster = await ensureRoster(adapters, root, loaded.layout, ctx.cwd)
+  if (roster.errors.length > 0) {
+    return { ok: false, error: `建树被拦截：${roster.errors.join('; ')}` }
+  }
+  markSyncedLayout(readLayoutText(ctx.cwd))
+  let note = roster.spawned.length > 0
+    ? `已启动 ${roster.spawned.length} 个角色（${roster.spawned.join(', ')}）`
+    : '集群已全部存在（幂等，无新增角色）'
+  // 之前由首条消息的自动触发调用 startClock；现在只在真正拉起集群时开启健康监测。
+  if (roster.spawned.length > 0 && adapters.timer && adapters.projection) {
+    try {
+      startClock(adapters, root, ctx.cwd)
+    } catch {
+      // 健康监测启动失败不撤销已完成的 spawn。
+    }
+  }
+  if (!readStage(ctx.cwd) && roster.roster.pm && typeof adapters.subagent.sendMessage === 'function') {
+    try {
+      await adapters.subagent.sendMessage(
+        root,
+        roster.roster.pm,
+        [{ type: 'text', text: INITIAL_STAGE_PROMPT }],
+        { signal: new AbortController().signal },
+      )
+      note += '；已通知 pm 起草第一份阶段提案'
+    } catch {
+      // 通知失败不阻断 startRoster；HRD 仍可手动让 PM 起草。
+    }
+  }
+  return { ok: true, message: note }
 }
 
 /**

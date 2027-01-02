@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   bootstrap,
+  startRoster,
   proposeRoster,
   status,
   costReport,
@@ -304,6 +305,38 @@ test('propose_roster apply「删」有句柄时 dispose 真正销毁（Step 16�
     assert.strictEqual(r.ok, true)
     assert.strictEqual(disposed, 'tester', '有句柄时应 dispose 真正销毁')
     assert.ok(adapters.interrupted.includes('s-tester'), 'dispose 前先 interrupt 停止当前 turn')
+  } finally {
+    resetRosterHandles()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('org_start_roster：无 confirm 只给预览不 spawn；confirm 后显式拉起 8 角色并通知 PM', async () => {
+  const dir = makeProject()
+  try {
+    resetRosterHandles()
+    const adapters = makeAdapters([])
+    const root = makeCtx({ cwd: dir })
+    const boot = await bootstrap(root, adapters, {})
+    assert.strictEqual(boot.ok, true)
+    adapters.spawned.length = 0
+    adapters.sent.length = 0
+
+    const preview = await startRoster(root, adapters, {})
+    assert.strictEqual(preview.ok, true)
+    assert.match(preview.message, /请确认/)
+    assert.match(preview.preview, /常驻角色/)
+    assert.strictEqual(adapters.spawned.length, 0, '未 confirm 不得 spawn')
+
+    const started = await startRoster(root, adapters, { confirm: true })
+    assert.strictEqual(started.ok, true)
+    assert.strictEqual(adapters.spawned.length, 8, 'confirm 后才显式拉起全部常驻角色')
+    assert.match(started.message, /已启动 8 个角色/)
+    assert.ok(adapters.sent.some((content) => content[0].text.includes('阶段提案')), '启动后应通知 PM 起草首份阶段提案')
+
+    const nonRoot = await startRoster(makeCtx({ cwd: dir, callerIsRoot: false }), adapters, { confirm: true })
+    assert.strictEqual(nonRoot.ok, false)
+    assert.match(nonRoot.error, /仅限 root/)
   } finally {
     resetRosterHandles()
     rmSync(dir, { recursive: true, force: true })
