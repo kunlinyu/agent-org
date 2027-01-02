@@ -5,7 +5,7 @@
 // Step 7：注册执行者/spec 工具 org_spawn_executor / org_release_executor / org_submit_spec / org_review_spec。
 // Step 8：注册编制/观测/控制/初始化工具。
 import { bindAdapters, type Adapters } from './adapter/index.js'
-import { ensureRoster, loadLayout } from './roster/index.js'
+import { attachDeferredRosterTrigger, ensureRoster, loadLayout } from './roster/index.js'
 import { registerRequestTools } from './requests/index.js'
 import { registerTaskTools } from './tasks/index.js'
 import { registerExecutorTools } from './executors/index.js'
@@ -56,8 +56,6 @@ export function apply(ctx: unknown, _config: unknown): void {
   bindGates(adapters)
   // Host→Client 面板投影（Step 44 返工）：connection.rpc 纯内存出口，不写快照文件。
   registerOrgPanelChannel(ctx, adapters)
-  const host = ctx as { on?: unknown }
-
   const trigger = async (root: AgentRef, cwd: string): Promise<void> => {
     try {
       const loaded = loadLayout(cwd)
@@ -81,18 +79,12 @@ export function apply(ctx: unknown, _config: unknown): void {
     }
   }
 
-  const on = host.on as (name: string, listener: (...args: unknown[]) => unknown) => () => void
-
-  // 树根（新会话，origin 非 subagent）且 cwd 为 agent-org 项目时幂等建树；子代理 / 普通会话不触发。
-  on('agent/created', (payload) => {
-    const agent = (payload as { agent?: AgentRef } | undefined)?.agent
-    if (!agent) return
-    const session = adapters.sessions.get(agent.id)
-    if (!session) return
-    const header = session.header
-    if (header.origin === 'subagent') return
-    const cwd = header.cwd
-    if (!cwd || !isOrgProject(cwd)) return
-    void trigger(agent, cwd)
+  // 启动时机（选项 B）：agent/created 不再立即建树。之前一打开 session 就 spawn 全部常驻角色：
+  // ensureRoster 的 startActivation 带 prompt，会被当作初始任务唤醒每个角色。
+  // 现在等该 root 的第一条直接用户消息到达后，才触发一次 ensureRoster。
+  attachDeferredRosterTrigger(adapters.projection.onSessionEvent, {
+    getAgent: (id) => adapters.agents.get(id),
+    isOrgProject,
+    trigger,
   })
 }

@@ -20,3 +20,8 @@ export type { TreeSlot } from './tree.js'
 export { registerRosterHandle, getRosterHandle, resetRosterHandles } from './handles.js'
 export { coldResume, restoreRoster } from './restore.js'
 export { restartDecisionMaker, type ContextRestartResult } from './contextRestart.js'
+export {
+  attachDeferredRosterTrigger,
+  isDirectUserMessageEvent,
+  type DeferredRosterDeps,
+} from './deferredTrigger.js'
